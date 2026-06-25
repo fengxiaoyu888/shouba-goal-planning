@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>瘦吧KA目标规划 · 登录</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #ff7eb3 0%, #ff758c 30%, #ff6b35 70%, #ffa552 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    /* 背景装饰圆 */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -120px; left: -120px;
+      width: 400px; height: 400px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.08);
+      pointer-events: none;
+    }
+    body::after {
+      content: '';
+      position: fixed;
+      bottom: -100px; right: -80px;
+      width: 320px; height: 320px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.06);
+      pointer-events: none;
+    }
+
+    .login-wrapper {
+      width: 100%;
+      max-width: 420px;
+      animation: fadeUp 0.5s ease;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Logo区域 */
+    .login-logo {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .login-logo .emoji { font-size: 52px; line-height: 1; display: block; margin-bottom: 10px; }
+    .login-logo h1 {
+      font-size: 26px; font-weight: 800;
+      color: #fff; letter-spacing: 2px;
+      text-shadow: 0 2px 12px rgba(0,0,0,0.15);
+    }
+    .login-logo p {
+      color: rgba(255,255,255,0.8);
+      font-size: 13px; margin-top: 5px;
+    }
+
+    /* 登录卡片 */
+    .login-card {
+      background: #fff;
+      border-radius: 28px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.18);
+      padding: 36px 32px 32px;
+    }
+
+    .card-title {
+      font-size: 20px; font-weight: 800; color: #1f2937;
+      margin-bottom: 28px; text-align: center;
+    }
+    .card-title span { color: #ff6b35; }
+
+    /* 表单 */
+    .form-group {
+      margin-bottom: 18px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 13px; font-weight: 600; color: #555;
+      margin-bottom: 7px;
+    }
+    .input-wrap {
+      position: relative;
+    }
+    .input-icon {
+      position: absolute; left: 13px; top: 50%;
+      transform: translateY(-50%);
+      font-size: 16px; color: #aaa;
+      pointer-events: none;
+      transition: color 0.2s;
+    }
+    .form-group input {
+      width: 100%; height: 46px;
+      border: 1.5px solid #e8e8e8;
+      border-radius: 12px;
+      padding: 0 14px 0 40px;
+      font-size: 15px; color: #333;
+      background: #fafafa;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+    .form-group input:focus {
+      border-color: #ff758c;
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(255,117,140,0.12);
+    }
+    .form-group input:focus + .input-icon,
+    .input-wrap:focus-within .input-icon {
+      color: #ff758c;
+    }
+    .form-group input.error {
+      border-color: #ff4d4f;
+      background: #fff1f0;
+    }
+    .error-msg {
+      font-size: 12px; color: #ff4d4f;
+      margin-top: 5px; min-height: 18px;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .error-msg::before {
+      content: '⚠';
+      display: none;
+    }
+    .error-msg.show::before { display: inline; }
+
+    /* 记住我 */
+    .remember-row {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 24px;
+    }
+    .remember-label {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 13px; color: #666; cursor: pointer;
+      user-select: none;
+    }
+    .remember-label input[type="checkbox"] {
+      width: 16px; height: 16px;
+      accent-color: #ff6b35;
+      cursor: pointer;
+    }
+    .forget-link {
+      font-size: 13px; color: #ff758c;
+      text-decoration: none; cursor: pointer;
+    }
+    .forget-link:hover { text-decoration: underline; }
+
+    /* 登录按钮 */
+    .btn-login {
+      width: 100%; height: 50px;
+      border: none; border-radius: 14px;
+      background: linear-gradient(90deg, #ff758c, #ff6b35);
+      color: #fff; font-size: 17px; font-weight: 700;
+      letter-spacing: 2px; cursor: pointer;
+      box-shadow: 0 6px 20px rgba(255,107,53,0.35);
+      transition: transform 0.15s, box-shadow 0.15s, opacity 0.2s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-login:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 28px rgba(255,107,53,0.45);
+    }
+    .btn-login:active:not(:disabled) { transform: translateY(0); }
+    .btn-login:disabled { opacity: 0.7; cursor: not-allowed; }
+
+    /* 加载动画 */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    .btn-login.loading .spinner { display: block; }
+    .btn-login.loading .btn-text { opacity: 0.8; }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* 全局错误 */
+    .global-error {
+      background: #fff1f0; border: 1px solid #ffa39e;
+      border-radius: 10px; padding: 10px 14px;
+      font-size: 13px; color: #ff4d4f;
+      margin-bottom: 18px; display: none;
+      align-items: center; gap: 8px;
+    }
+    .global-error.show { display: flex; }
+
+    /* 响应式 */
+    @media (max-width: 480px) {
+      .login-card { padding: 28px 20px 24px; }
+      .card-title { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="login-wrapper">
+    <!-- Logo -->
+    <div class="login-logo">
+      <span class="emoji">🔥</span>
+      <h1>瘦吧 KA 目标规划</h1>
+      <p>AI 智能顾问管理系统</p>
+    </div>
+
+    <!-- 登录卡片 -->
+    <div class="login-card">
+      <div class="card-title">欢迎回来 <span>👋</span></div>
+
+      <!-- 全局错误 -->
+      <div class="global-error" id="globalError">
+        <span>❌</span>
+        <span id="globalErrorMsg">账号或密码错误，请重试</span>
+      </div>
+
+      <!-- 表单 -->
+      <form id="loginForm" novalidate>
+        <!-- 账号 -->
+        <div class="form-group">
+          <label for="username">账号</label>
+          <div class="input-wrap">
+            <input
+              type="text" id="username"
+              placeholder="请输入账号"
+              autocomplete="username"
+            />
+            <span class="input-icon">👤</span>
+          </div>
+          <div class="error-msg" id="usernameError"></div>
+        </div>
+
+        <!-- 密码 -->
+        <div class="form-group">
+          <label for="password">密码</label>
+          <div class="input-wrap">
+            <input
+              type="password" id="password"
+              placeholder="请输入密码"
+              autocomplete="current-password"
+            />
+            <span class="input-icon">🔒</span>
+          </div>
+          <div class="error-msg" id="passwordError"></div>
+        </div>
+
+        <!-- 记住我 -->
+        <div class="remember-row">
+          <label class="remember-label">
+            <input type="checkbox" id="rememberMe" />
+            记住我
+          </label>
+          <a class="forget-link" href="javascript:void(0)" onclick="alert('请联系管理员重置密码')">忘记密码？</a>
+        </div>
+
+        <!-- 登录按钮 -->
+        <button type="submit" class="btn-login" id="loginBtn">
+          <div class="spinner" id="spinner"></div>
+          <span class="btn-text" id="btnText">登 录</span>
+        </button>
+      </form>
+    </div>
+
+  </div>
+
+  <script>
+    // ─── file:// 协议检测：自动跳转到本地服务器 ───
+    (function() {
+      if (window.location.protocol === 'file:') {
+        var search = window.location.search || '';
+        window.location.replace(window.location.origin + '/login.html' + search);
+        return;
+      }
+    })();
+
+    // ─── 内置默认账号（完整列表，用于登录验证）───
+    const DEFAULT_USERS = [
+      { username: 'admin',       password: '123456', name: '管理员',   role: 'admin',  avatar: '👑', status: 'active' },
+      { username: 'xiaoyu',      password: '123456', name: '晓宇管理', role: 'admin',  avatar: '🔥', status: 'active' },
+      { username: 'liyaxin',     password: '123456', name: '李雅欣',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'niexueer',    password: '123456', name: '聂雪儿',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'wangjing',    password: '123456', name: '王静',     role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'huangyuzi',   password: '123456', name: '黄钰姿',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'chenyanyuan', password: '123456', name: '陈燕缘',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'huangchunliu',password: '123456', name: '黄春柳',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'chenglifang', password: '123456', name: '陈丽芳',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'wangjingping',password: '123456', name: '王景平',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'songdong',    password: '123456', name: '宋冬',     role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'liangjiayuan',password: '123456', name: '梁佳媛',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'lvqi',        password: '123456', name: '吕奇',     role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'liulongxing', password: '123456', name: '刘龙兴',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'yangxiaoqing', password: '123456', name: '杨小青',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'baidongyang',  password: '123456', name: '白东阳',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'yujianru',    password: '123456', name: '余嘉如',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'fengxiaoyu',  password: '123456', name: '封晓宇',   role: 'viewer', avatar: '👁', status: 'active' },
+    ];
+
+    function getMockUsers() {
+      try {
+        const raw = localStorage.getItem('shouba_mock_users_v2');
+        if (!raw) return DEFAULT_USERS;
+        const users = JSON.parse(raw);
+        if (!Array.isArray(users) || users.length === 0) return DEFAULT_USERS;
+        return users;
+      } catch(e) {
+        return DEFAULT_USERS;
+      }
+    }
+
+    // ─── 异步获取最新用户数据（优先 API，其次 localStorage，最后 DEFAULT_USERS）───
+    let cachedServerUsers = null;
+    async function fetchServerUsers() {
+      if (cachedServerUsers) return cachedServerUsers;
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 3000); // 3秒超时
+        const resp = await fetch('/api/users', { signal: controller.signal });
+        clearTimeout(timeoutId);
+        if (resp.ok) {
+          const users = await resp.json();
+          if (Array.isArray(users) && users.length > 0) {
+            cachedServerUsers = users;
+            // 同步到 localStorage
+            localStorage.setItem('shouba_mock_users_v2', JSON.stringify(users));
+            return users;
+          }
+        }
+      } catch(e) {}
+      return null;
+    }
+
+    async function getAllUsersForLogin() {
+      // 优先尝试从服务器 API 获取
+      const serverUsers = await fetchServerUsers();
+      if (serverUsers) return serverUsers;
+      // 其次从 localStorage
+      return getMockUsers();
+    }
+
+    // ─── 工具函数 ───
+    function setError(elId, msg) {
+      const el = document.getElementById(elId);
+      el.textContent = msg;
+      if (msg) el.classList.add('show');
+      else el.classList.remove('show');
+    }
+
+    function setInputError(inputId, hasError) {
+      const input = document.getElementById(inputId);
+      if (hasError) input.classList.add('error');
+      else input.classList.remove('error');
+    }
+
+    function showGlobalError(msg) {
+      const el = document.getElementById('globalError');
+      document.getElementById('globalErrorMsg').textContent = msg;
+      el.classList.add('show');
+    }
+    function hideGlobalError() {
+      document.getElementById('globalError').classList.remove('show');
+    }
+
+    function setLoading(on) {
+      const btn = document.getElementById('loginBtn');
+      const txt = document.getElementById('btnText');
+      if (on) {
+        btn.classList.add('loading');
+        btn.disabled = true;
+        txt.textContent = '登录中...';
+      } else {
+        btn.classList.remove('loading');
+        btn.disabled = false;
+        txt.textContent = '登 录';
+      }
+    }
+
+    // ─── Mock 登录 API（模拟网络延迟）───
+    function mockLogin(username, password) {
+      return new Promise(async (resolve, reject) => {
+        try {
+          const users = await getAllUsersForLogin();
+          const user = users.find(
+            u => u.username === username && u.password === password
+          );
+          if (user) {
+            resolve({
+              token: 'mock_token_' + btoa(username + ':' + Date.now()),
+              user: { username: user.username, name: user.name, role: user.role, avatar: user.avatar }
+            });
+          } else {
+            reject(new Error('账号或密码错误'));
+          }
+        } catch(e) {
+          // 兜底用本地 DEFAULT_USERS
+          const user = DEFAULT_USERS.find(
+            u => u.username === username && u.password === password
+          );
+          if (user) {
+            resolve({
+              token: 'mock_token_' + btoa(username + ':' + Date.now()),
+              user: { username: user.username, name: user.name, role: user.role, avatar: user.avatar }
+            });
+          } else {
+            reject(new Error('账号或密码错误'));
+          }
+        }
+        setTimeout(() => {}, 0); // keep async context
+      });
+    }
+
+    // ─── 表单提交 ───
+    document.getElementById('loginForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      hideGlobalError();
+
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const remember = document.getElementById('rememberMe').checked;
+
+      // 前端非空验证
+      let hasError = false;
+      if (!username) {
+        setError('usernameError', '账号不能为空');
+        setInputError('username', true);
+        hasError = true;
+      } else {
+        setError('usernameError', '');
+        setInputError('username', false);
+      }
+      if (!password) {
+        setError('passwordError', '密码不能为空');
+        setInputError('password', true);
+        hasError = true;
+      } else {
+        setError('passwordError', '');
+        setInputError('password', false);
+      }
+      if (hasError) return;
+
+      setLoading(true);
+      try {
+        const result = await mockLogin(username, password);
+        // 存储 Token 和用户信息
+        const storage = remember ? localStorage : sessionStorage;
+        storage.setItem('auth_token', result.token);
+        storage.setItem('auth_user', JSON.stringify(result.user));
+        if (remember) localStorage.setItem('saved_username', username);
+        // 记录登录统计
+        try {
+          const STATS_KEY = 'shouba_global_stats';
+          let s = JSON.parse(localStorage.getItem(STATS_KEY) || '{"chatCount":0,"goalSaveCount":0,"activities":[]}');
+          s.activities = s.activities || [];
+          s.activities.unshift({ action:'login', detail:'登录了系统', user: result.user.name || result.user.username, time: Date.now() });
+          if (s.activities.length > 100) s.activities.length = 100;
+          localStorage.setItem(STATS_KEY, JSON.stringify(s));
+        } catch(e) {}
+        // 更新用户数据库中的最后登录时间，并同步到服务器
+        try {
+          const MOCK_USERS_DB_KEY = 'shouba_mock_users_v2';
+          let users = JSON.parse(localStorage.getItem(MOCK_USERS_DB_KEY)) || [];
+          const idx = users.findIndex(u => u.username === result.user.username);
+          if (idx >= 0) {
+            users[idx].lastLogin = Date.now();
+            localStorage.setItem(MOCK_USERS_DB_KEY, JSON.stringify(users));
+            // 同步到服务器 API，确保后台用户管理列表显示最新登录时间
+            fetch('/api/users', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(users)
+            }).catch(() => {});
+          }
+        } catch(e) {}
+        // 根据角色跳转不同页面（通过 URL 参数传递登录信息，兼容云部署）
+        function getBaseUrl() {
+          return '';
+        }
+        const baseUrl = getBaseUrl();
+        const rememberFlag = remember ? '1' : '0';
+        const params = new URLSearchParams({
+          token: result.token,
+          user: result.user.username,
+          role: result.user.role,
+          avatar: result.user.avatar,
+          remember: rememberFlag
+        });
+        if (result.user.role === 'admin') {
+          window.location.href = baseUrl + 'admin.html?' + params.toString();
+        } else {
+          window.location.href = baseUrl + 'index.html?' + params.toString();
+        }
+        setLoading(false); // 跳转前恢复按钮（如果跳转失败）
+      } catch (err) {
+        showGlobalError(err.message || '登录失败，请重试');
+        setLoading(false);
+      }
+    });
+
+    // ─── 回车提交 ───
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        document.getElementById('loginForm').dispatchEvent(new Event('submit'));
+      }
+    });
+
+    // ─── 清除错误提示（输入时）───
+    ['username', 'password'].forEach(id => {
+      document.getElementById(id).addEventListener('input', function() {
+        setError(id + 'Error', '');
+        setInputError(id, false);
+        hideGlobalError();
+      });
+    });
+
+    // ─── 记住用户名 ───
+    const savedUsername = localStorage.getItem('saved_username');
+    if (savedUsername) {
+      document.getElementById('username').value = savedUsername;
+      document.getElementById('rememberMe').checked = true;
+    }
+
+    // ─── 已登录则直接跳转（根据角色） ───
+    (function checkAlreadyLogin() {
+      const token = localStorage.getItem('auth_token') || sessionStorage.getItem('auth_token');
+      if (!token) return;
+      const userStr = localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user');
+      let role = '', username = '';
+      try { const u = JSON.parse(userStr); role = u.role; username = u.username; } catch(e) {}
+      // 更新最后登录时间，并同步到服务器
+      try {
+        const MOCK_USERS_DB_KEY = 'shouba_mock_users_v2';
+        let users = JSON.parse(localStorage.getItem(MOCK_USERS_DB_KEY)) || [];
+        const idx = users.findIndex(u => u.username === username);
+        if (idx >= 0) {
+          users[idx].lastLogin = Date.now();
+          localStorage.setItem(MOCK_USERS_DB_KEY, JSON.stringify(users));
+          // 同步到服务器 API
+          fetch('/api/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(users)
+          }).catch(() => {});
+        }
+      } catch(e) {}
+      const baseUrl2 = '';
+      if (role === 'admin') window.location.href = baseUrl2 + 'admin.html?' + new URLSearchParams({ token, user: username, role }).toString();
+      else window.location.href = baseUrl2 + 'index.html?' + new URLSearchParams({ token, user: username, role }).toString();
+    })();
+  </script>
+</body>
+</html>

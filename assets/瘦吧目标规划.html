@@ -1,0 +1,2077 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>瘦吧目标规划</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #ff7eb3 0%, #ff758c 30%, #ff6b35 70%, #ffa552 100%);
+      padding: 24px 16px 56px;
+    }
+
+    .container { width: 100%; max-width: 1200px; margin: 0 auto; }
+
+    /* Header */
+    .header { text-align: center; margin-bottom: 24px; }
+    .header .logo { font-size: 40px; margin-bottom: 6px; }
+    .header h1 { font-size: 28px; font-weight: 800; color: #fff; letter-spacing: 2px; text-shadow: 0 2px 12px rgba(0,0,0,0.15); }
+    .header p { color: rgba(255,255,255,0.85); font-size: 14px; margin-top: 6px; }
+
+    /* Tab Navigation */
+    .main-tabs { display: flex; background: rgba(255,255,255,0.2); border-radius: 16px; padding: 5px; margin-bottom: 22px; gap: 4px; }
+    .main-tab { flex: 1; height: 46px; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.25s; background: transparent; color: rgba(255,255,255,0.85); }
+    .main-tab.active { background: #fff; color: #ff6b35; box-shadow: 0 4px 16px rgba(0,0,0,0.12); }
+    .main-tab:not(.active):hover { background: rgba(255,255,255,0.15); color: #fff; }
+
+    /* Card */
+    .card { background: #fff; border-radius: 24px; box-shadow: 0 12px 48px rgba(0,0,0,0.14); padding: 24px 22px; margin-bottom: 18px; }
+    .card-title { font-size: 15px; font-weight: 700; color: #333; margin-bottom: 18px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .card-title::before { content: ''; display: inline-block; width: 4px; height: 18px; border-radius: 2px; background: linear-gradient(180deg, #ff758c, #ff6b35); flex-shrink: 0; }
+
+    /* ===== MINDMAP STYLES ===== */
+    .mindmap-section { display: block; }
+    .tree-wrap { width: 100%; overflow-x: auto; padding-bottom: 8px; }
+
+    /* ===== SUMMARY STATS ===== */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 700px) { .stats-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 400px) { .stats-grid { grid-template-columns: 1fr; } }
+
+    .stat-card {
+      border-radius: 16px;
+      padding: 16px;
+      text-align: center;
+    }
+    .stat-card.primary { background: linear-gradient(135deg, #fff0f3, #fff4f0); border: 1px solid #ffcdd2; }
+    .stat-card.purple { background: linear-gradient(135deg, rgba(167,139,250,0.1), rgba(124,58,237,0.08)); border: 1px solid rgba(167,139,250,0.3); }
+    .stat-card.green { background: linear-gradient(135deg, #f0fdf4, #dcfce7); border: 1px solid #bbf7d0; }
+    .stat-card.blue { background: linear-gradient(135deg, #eff6ff, #dbeafe); border: 1px solid #bfdbfe; }
+
+    .stat-value { font-size: 22px; font-weight: 800; color: #ff6b35; }
+    .stat-card.purple .stat-value { color: #7c3aed; }
+    .stat-card.green .stat-value { color: #16a34a; }
+    .stat-card.blue .stat-value { color: #2563eb; }
+    .stat-label { font-size: 11px; color: #888; margin-top: 4px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+    .stat-sub { font-size: 10px; color: #aaa; margin-top: 2px; }
+
+    /* 问号提示 */
+    .help-icon {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 16px; height: 16px; border-radius: 50%;
+      background: #e5e7eb; color: #6b7280; font-size: 10px; font-weight: 700;
+      cursor: pointer; transition: all 0.2s; flex-shrink: 0;
+      border: none; line-height: 1;
+    }
+    .help-icon:hover { background: #ff6b35; color: #fff; }
+
+    /* 规则弹窗 */
+    .rule-overlay {
+      display: none;
+      position: fixed; inset: 0; z-index: 1000;
+      background: rgba(0,0,0,0.45);
+      align-items: center; justify-content: center;
+    }
+    .rule-overlay.show { display: flex; }
+    .rule-modal {
+      background: #fff; border-radius: 20px;
+      padding: 24px 24px 20px;
+      max-width: 520px; width: 90%;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+      position: relative;
+      max-height: 80vh; overflow-y: auto;
+    }
+    .rule-modal h3 { font-size: 16px; font-weight: 800; color: #ff6b35; margin-bottom: 14px; }
+    .rule-modal .rule-close {
+      position: absolute; top: 14px; right: 16px;
+      width: 28px; height: 28px; border-radius: 50%;
+      border: none; background: #f3f4f6; color: #666;
+      font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .rule-modal .rule-close:hover { background: #fee2e2; color: #ef4444; }
+    .rule-item {
+      padding: 10px 12px; border-radius: 10px;
+      background: rgba(255,107,53,0.05); border-left: 3px solid #ff6b35;
+      margin-bottom: 10px; font-size: 13px; color: #555; line-height: 1.8;
+    }
+    .rule-item strong { color: #ff6b35; }
+    .rule-item.purple-rule { background: rgba(167,139,250,0.06); border-left-color: #a78bfa; }
+    .rule-item.purple-rule strong { color: #7c3aed; }
+
+    /* ===== INCOME CALC SECTION ===== */
+    .calc-section { display: none; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-size: 13px; font-weight: 600; color: #555; }
+    label .hint { font-weight: 400; color: #aaa; font-size: 12px; margin-left: 4px; }
+
+    input[type="number"]:not(.node-pts-inline), input[type="text"] {
+      width: 100%; height: 42px; border: 1.5px solid #e8e8e8; border-radius: 10px;
+      padding: 0 12px; font-size: 15px; color: #333; background: #fafafa;
+      transition: border-color 0.2s, box-shadow 0.2s; outline: none;
+    }
+    input[type="number"]:not(.node-pts-inline):focus, input[type="text"]:focus {
+      border-color: #ff758c; background: #fff; box-shadow: 0 0 0 3px rgba(255,117,140,0.12);
+    }
+
+    select {
+      height: 42px; border: 1.5px solid #e8e8e8; border-radius: 10px;
+      padding: 0 8px; font-size: 14px; background: #fafafa; outline: none;
+    }
+    select:focus { border-color: #ff758c; }
+
+    .btn-calc {
+      width: 100%; height: 50px; border: none; border-radius: 14px;
+      background: linear-gradient(90deg, #ff758c, #ff6b35);
+      color: #fff; font-size: 17px; font-weight: 700; letter-spacing: 2px;
+      cursor: pointer; margin-top: 18px;
+      box-shadow: 0 6px 20px rgba(255,107,53,0.3);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .btn-calc:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(255,107,53,0.4); }
+
+    .btn-sync {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 18px; border: none; border-radius: 10px;
+      background: linear-gradient(90deg, #ff758c, #ff6b35);
+      color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: all 0.2s; box-shadow: 0 4px 12px rgba(255,107,53,0.25);
+    }
+    .btn-sync:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(255,107,53,0.35); }
+
+    /* Result */
+    .result-card { display: none; }
+    .level-badge { display: inline-block; padding: 3px 14px; border-radius: 20px; font-size: 14px; font-weight: 700; margin-left: 6px; vertical-align: middle; }
+    .level-未达标 { background: #f5f5f5; color: #999; }
+    .level-初级董事 { background: linear-gradient(90deg,#e8f5e9,#c8e6c9); color: #388e3c; }
+    .level-中级董事 { background: linear-gradient(90deg,#e3f2fd,#bbdefb); color: #1976d2; }
+    .level-高级董事 { background: linear-gradient(90deg,#fff3e0,#ffe0b2); color: #e65100; }
+    .level-资深董事 { background: linear-gradient(90deg,#fce4ec,#f8bbd0); color: #c2185b; }
+    .level-执行董事 { background: linear-gradient(90deg,#f3e5f5,#e1bee7); color: #7b1fa2; }
+    .level-荣誉董事 { background: linear-gradient(90deg,#fff9c4,#fff176); color: #f57f17; }
+    .level-未达成年度级别 { background: #f5f5f5; color: #999; }
+    .level-年度初级 { background: linear-gradient(90deg,#e8f5e9,#c8e6c9); color: #388e3c; }
+    .level-年度中级 { background: linear-gradient(90deg,#e3f2fd,#bbdefb); color: #1976d2; }
+    .level-年度高级 { background: linear-gradient(90deg,#fff3e0,#ffe0b2); color: #e65100; }
+    .level-年度资深 { background: linear-gradient(90deg,#fce4ec,#f8bbd0); color: #c2185b; }
+    .level-年度执行 { background: linear-gradient(90deg,#f3e5f5,#e1bee7); color: #7b1fa2; }
+    .level-年度荣誉 { background: linear-gradient(90deg,#fff9c4,#fff176); color: #f57f17; }
+
+    .income-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+    @media (max-width: 520px) { .income-grid { grid-template-columns: 1fr; } }
+    .income-item { background: #fafafa; border-radius: 12px; padding: 14px 15px; border: 1px solid #f0f0f0; }
+    .income-item .item-label { font-size: 12px; color: #888; margin-bottom: 4px; }
+    .income-item .item-value { font-size: 20px; font-weight: 700; color: #333; }
+    .income-item .item-value span { font-size: 12px; font-weight: 400; color: #aaa; margin-left: 2px; }
+    .income-item.highlight { background: linear-gradient(135deg,#fff0f3,#fff4f0); border-color: #ffcdd2; }
+    .income-item.highlight .item-value { color: #e53935; }
+    .income-item.total-item { grid-column: 1 / -1; background: linear-gradient(135deg, #ff758c, #ff6b35); border: none; }
+    .income-item.total-item .item-label { color: rgba(255,255,255,0.85); }
+    .income-item.total-item .item-value { color: #fff; font-size: 26px; }
+    .income-item.total-item .item-value span { color: rgba(255,255,255,0.8); font-size: 14px; }
+
+    .adjust-info { margin-top: 14px; padding: 12px 14px; background: #fffbf0; border: 1px dashed #ffd666; border-radius: 10px; font-size: 13px; color: #7d5a00; line-height: 1.9; }
+
+    .footer { text-align: center; color: rgba(255,255,255,0.6); font-size: 12px; margin-top: 8px; }
+
+    /* ===== CALC MODE SWITCH ===== */
+    .mode-switch { display: flex; background: rgba(255,255,255,0.2); border-radius: 16px; padding: 5px; margin-bottom: 22px; gap: 4px; }
+    .mode-btn { flex: 1; height: 46px; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.25s; background: transparent; color: rgba(255,255,255,0.85); }
+    .mode-btn.active { background: #fff; color: #ff6b35; box-shadow: 0 4px 16px rgba(0,0,0,0.12); }
+    .mode-btn:not(.active):hover { background: rgba(255,255,255,0.15); color: #fff; }
+
+    /* Own input toggle */
+    .own-input-toggle { display: flex; gap: 0; margin-bottom: 10px; border-radius: 8px; overflow: hidden; border: 1.5px solid #e8e8e8; }
+    .own-input-toggle button { flex: 1; height: 34px; border: none; background: #fafafa; font-size: 12px; font-weight: 600; color: #888; cursor: pointer; transition: all 0.18s; border-right: 1px solid #e8e8e8; }
+    .own-input-toggle button:last-child { border-right: none; }
+    .own-input-toggle button.active { background: linear-gradient(90deg, #ff758c, #ff6b35); color: #fff; }
+    .own-input-toggle button:not(.active):hover { background: #f0f0f0; color: #555; }
+
+    /* Box inputs */
+    .box-inputs { background: #fef9f5; border: 1px dashed #ffc8a0; border-radius: 12px; padding: 14px 14px 10px; }
+    .box-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+    @media (max-width: 480px) { .box-row { grid-template-columns: 1fr 1fr; } }
+    .box-item label { font-size: 12px; font-weight: 600; color: #666; }
+    .box-item .product-tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; margin-bottom: 4px; font-weight: 700; }
+    .tag-t18 { background: #e3f2fd; color: #1565c0; }
+    .tag-zhi20 { background: #fce4ec; color: #c2185b; }
+    .tag-card { background: #f3e5f5; color: #6a1b9a; }
+    .box-item input { height: 38px; font-size: 14px; }
+    .own-preview { margin-top: 8px; padding: 8px 10px; background: #fff7f0; border-radius: 8px; font-size: 13px; color: #d4820a; font-weight: 600; }
+    .own-preview span { color: #ff6b35; font-size: 15px; }
+
+    /* Monthly mode */
+    .month-tabs-wrap { overflow-x: auto; padding-bottom: 4px; margin-bottom: 14px; -webkit-overflow-scrolling: touch; }
+    .month-tabs { display: flex; gap: 6px; min-width: max-content; }
+    .month-tab { height: 32px; min-width: 52px; padding: 0 10px; border: 1.5px solid #e8e8e8; border-radius: 8px; background: #fafafa; font-size: 13px; font-weight: 600; color: #888; cursor: pointer; transition: all 0.18s; white-space: nowrap; }
+    .month-tab.active { border-color: #ff758c; background: #fff0f3; color: #ff758c; }
+    .month-tab.filled { border-color: #b2dfdb; background: #e0f2f1; color: #00796b; }
+    .month-tab.filled.active { border-color: #ff758c; background: #fff0f3; color: #ff758c; }
+    .month-panel { display: none; }
+    .month-panel.active { display: block; }
+    .month-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .month-name { font-size: 16px; font-weight: 700; color: #333; }
+    .month-nav { display: flex; gap: 8px; }
+    .month-nav button { height: 32px; padding: 0 12px; border: 1.5px solid #e8e8e8; border-radius: 8px; background: #fafafa; font-size: 13px; color: #666; cursor: pointer; transition: all 0.15s; }
+    .month-nav button:hover { border-color: #ff758c; color: #ff758c; background: #fff0f3; }
+    .month-nav button:disabled { opacity: 0.35; cursor: not-allowed; }
+    .copy-prev-btn { font-size: 12px; color: #ff758c; background: #fff0f3; border: 1px solid #ffcdd2; border-radius: 6px; padding: 3px 10px; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+    .copy-prev-btn:hover { background: #fce4ec; }
+
+    .progress-wrap { margin-bottom: 14px; }
+    .progress-bar-bg { height: 6px; border-radius: 3px; background: #f0f0f0; overflow: hidden; }
+    .progress-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #ff758c, #ff6b35); transition: width 0.3s; }
+    .progress-text { font-size: 12px; color: #aaa; margin-top: 4px; text-align: right; }
+
+    .month-summary-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 13px; }
+    .month-summary-table th { background: #fafafa; color: #888; font-weight: 600; padding: 8px 8px; border-bottom: 1px solid #f0f0f0; text-align: right; }
+    .month-summary-table th:first-child { text-align: left; }
+    .month-summary-table td { padding: 7px 8px; border-bottom: 1px solid #f7f7f7; text-align: right; color: #444; }
+    .month-summary-table td:first-child { text-align: left; font-weight: 600; color: #333; }
+    .month-summary-table tr:hover td { background: #fffbf8; }
+
+    .section-divider { border: none; border-top: 1px dashed #f0f0f0; margin: 16px 0; }
+    .subsection-title { font-size: 13px; font-weight: 700; color: #888; margin-bottom: 8px; }
+
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-in { animation: fadeInUp 0.35s ease forwards; }
+
+    /* ===== HORIZONTAL TREE ===== */
+    .h-tree {
+      display: flex;
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 0;
+      min-width: max-content;
+      padding: 20px 12px;
+      position: relative;
+    }
+
+    /* Root column */
+    .col-root {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding-right: 0;
+      position: relative;
+      min-height: 100px;
+      align-self: center;
+    }
+
+    .root-node {
+      background: linear-gradient(135deg, #ff758c, #ff6b35);
+      border-radius: 20px;
+      padding: 18px 22px;
+      color: #fff;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(255,107,53,0.4);
+      min-width: 130px;
+      z-index: 10;
+      position: relative;
+    }
+    .root-node .node-title { font-size: 15px; font-weight: 800; }
+    .root-node .node-sub { font-size: 11px; opacity: 0.9; margin-top: 4px; }
+
+    /* Connector lines area */
+    .connector-area {
+      display: flex;
+      align-items: center;
+      position: relative;
+      width: 50px;
+      flex-shrink: 0;
+    }
+    .connector-area svg {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      overflow: visible;
+    }
+
+    /* Level1 column */
+    .col-level1 {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      align-items: flex-start;
+      position: relative;
+      padding-left: 44px;
+    }
+
+    /* Level1 + level2 row */
+    .l1-group {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 0;
+    }
+
+    .l1-node-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+
+    /* Director node */
+    .director-node {
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      padding: 6px 0;
+      min-width: 0;
+      max-width: none;
+      box-shadow: none;
+      position: relative;
+      transition: none;
+      width: auto;
+    }
+    .director-node.level2 {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      width: auto;
+      min-width: 0;
+    }
+
+    /* 新董事目标样式 */
+    .director-node.new-target .node-name-display {
+      background: #fff7f0;
+      border: 1px dashed #fb923c;
+    }
+    .director-node.level2.new-target .node-name-display {
+      background: #faf5ff;
+      border: 1px dashed #c084fc;
+    }
+
+    /* 选中状态样式 */
+    .director-node.selected .node-name-display {
+      background: #fff0f3;
+      border: 2px solid #ff758c;
+      box-shadow: 0 0 0 3px rgba(255,117,140,0.15);
+    }
+    .director-node.level2.selected .node-name-display {
+      background: #f5f3ff;
+      border: 2px solid #a78bfa;
+      box-shadow: 0 0 0 3px rgba(167,139,250,0.15);
+    }
+
+    .new-target-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      background: #fff3e0;
+      color: #ea580c;
+      margin-left: 3px;
+      border: 1px solid #fed7aa;
+      flex-shrink: 0;
+    }
+    .director-node.level2 .new-target-badge {
+      background: #f5f3ff;
+      color: #7c3aed;
+      border-color: #e9d5ff;
+    }
+
+    .node-header { display: flex; align-items: center; gap: 8px; margin-bottom: 0; flex-wrap: wrap; }
+    /* 移除头像样式 - 用户要求去掉圆形头像
+    .node-avatar {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: linear-gradient(135deg, #ff758c, #ff6b35);
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 14px; font-weight: 700; flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(255,107,53,0.3);
+    }
+    .director-node.level2 .node-avatar { background: linear-gradient(135deg, #a78bfa, #7c3aed); }
+    .director-node.new-target .node-avatar { opacity: 0.75; }
+    */
+
+    .node-name-display {
+      display: inline-block;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #333;
+      background: #fff;
+      outline: none;
+      padding: 4px 8px;
+      min-width: 60px;
+      max-width: 120px;
+      min-height: 24px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: text;
+      vertical-align: middle;
+      line-height: 1.4;
+    }
+    .node-name-display:focus {
+      border-color: #ff758c;
+      box-shadow: 0 0 0 2px rgba(255,117,140,0.15);
+    }
+    .director-node.level2 .node-name-display:focus { border-color: #a78bfa; }
+    .node-name-display:empty:before {
+      content: attr(data-placeholder);
+      color: #9ca3af;
+      font-weight: 400;
+    }
+
+    /* 积分内联编辑 */
+    .node-pts-inline {
+      width: 54px !important;
+      min-width: 54px !important;
+      max-width: 54px !important;
+      height: 24px;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ff6b35;
+      background: #fff;
+      text-align: center;
+      outline: none;
+      padding: 0 4px;
+      margin-left: 4px;
+      flex-shrink: 0;
+      box-shadow: none;
+    }
+    .director-node.level2 .node-pts-inline { color: #7c3aed; }
+    .node-pts-inline:focus {
+      border-color: #ff758c;
+      box-shadow: 0 0 0 2px rgba(255,117,140,0.15);
+    }
+    .director-node.level2 .node-pts-inline:focus { border-color: #a78bfa; }
+
+    .node-pts-unit-inline {
+      font-size: 10px;
+      color: #9ca3af;
+      margin-left: 2px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .node-delete-btn {
+      width: 18px; height: 18px; border: none; border-radius: 50%;
+      background: #fee2e2; color: #ef4444; font-size: 11px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: all 0.2s; line-height: 1;
+    }
+    .node-delete-btn:hover { background: #ef4444; color: #fff; }
+
+    /* Add node button */
+    .add-node-btn {
+      min-width: 150px;
+      height: 44px;
+      border: 2px dashed #ffcdd2;
+      border-radius: 14px;
+      background: rgba(255,117,140,0.04);
+      color: #ff758c;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .add-node-btn:hover { background: rgba(255,117,140,0.1); border-color: #ff758c; }
+    .add-node-btn.level2-btn { border-color: #d4b4fe; color: #a78bfa; background: rgba(167,139,250,0.04); min-width: 130px; height: 38px; }
+    .add-node-btn.level2-btn:hover { background: rgba(167,139,250,0.1); border-color: #a78bfa; }
+    .add-node-btn.new-target-btn {
+      border-color: #fdba74; color: #ea580c; background: rgba(251,146,60,0.05);
+      border-style: dashed;
+    }
+    .add-node-btn.new-target-btn:hover { background: rgba(251,146,60,0.12); border-color: #ea580c; }
+    .add-node-btn.new-target-l2-btn {
+      border-color: #d8b4fe; color: #9333ea; background: rgba(147,51,234,0.05);
+      border-style: dashed; height: 34px; font-size: 11px; min-width: 120px;
+    }
+    .add-node-btn.new-target-l2-btn:hover { background: rgba(147,51,234,0.1); border-color: #9333ea; }
+
+    /* Level2 column */
+    .col-level2 {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: flex-start;
+      justify-content: center;
+      padding-left: 0;
+      min-width: 185px;
+    }
+
+    /* Connector SVG line */
+    .h-line {
+      width: 48px; height: 2px;
+      background: #ffcdd2;
+      flex-shrink: 0;
+    }
+    .h-line.purple { background: #ddd6fe; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f0f0f0; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb { background: #ffcdd2; border-radius: 3px; }
+
+    /* Stats action row */
+    .stats-action-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .h-tree { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">🎯</div>
+    <h1>瘦吧目标规划</h1>
+    <p>可视化团队架构 · 积分自动汇总 · 收益目标规划</p>
+  </div>
+
+  <!-- Tab Switch -->
+  <div class="main-tabs">
+    <button class="main-tab active" onclick="switchMainTab('map')">🗺️ 团队架构规划</button>
+    <button class="main-tab" onclick="switchMainTab('calc')">💰 收益计算器</button>
+  </div>
+
+  <!-- ===== TEAM MAP TAB ===== -->
+  <div id="mapSection" class="mindmap-section">
+
+    <!-- Summary Stats -->
+    <div class="card" id="summaryCard">
+      <div class="card-title" style="justify-content:space-between;">
+        <span>📊 积分汇总目标看板</span>
+        <button class="help-icon" onclick="showRuleModal()" title="查看积分规则说明">?</button>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card primary">
+          <div class="stat-value" id="stat-own">2.5万</div>
+          <div class="stat-label">自有进货积分</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-value" id="stat-direct">0</div>
+          <div class="stat-label">直属进货积分</div>
+        </div>
+        <div class="stat-card purple">
+          <div class="stat-value" id="stat-manage">0</div>
+          <div class="stat-label">管理进货积分</div>
+        </div>
+        <div class="stat-card blue">
+          <div class="stat-value" id="stat-margin">0元</div>
+          <div class="stat-label">直属新董事差价收益</div>
+        </div>
+      </div>
+      <div class="stats-action-row">
+        <button class="btn-sync" onclick="syncToCalc()">⚡ 同步计算器</button>
+      </div>
+    </div>
+
+    <!-- Team Architecture -->
+    <div class="card">
+      <div class="card-title">🌳 团队架构</div>
+
+      <!-- Horizontal tree -->
+      <div class="tree-wrap">
+        <div id="treeContent"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===== CALC TAB ===== -->
+  <div id="calcSection" class="calc-section">
+    <!-- Mode Switch -->
+    <div class="mode-switch">
+      <button class="mode-btn active" id="modeAnnualBtn" onclick="switchCalcMode('annual')">📊 年度汇总模式</button>
+      <button class="mode-btn" id="modeMonthlyBtn" onclick="switchCalcMode('monthly')">📅 逐月输入模式</button>
+    </div>
+
+    <!-- ========== ANNUAL MODE ========== -->
+    <div id="annualCalcSection">
+      <div class="card">
+        <div class="card-title">填写积分数据<span style="font-size:12px;font-weight:400;color:#aaa;margin-left:6px;">（按单月均值填写）</span></div>
+        <div id="syncHint" style="display:none;padding:8px 12px;background:rgba(255,107,53,0.08);border-radius:8px;font-size:12px;color:#ff6b35;margin-bottom:12px;">
+          ✅ 已从团队架构同步积分数据
+        </div>
+
+        <!-- 自有积分输入（带盒数计算） -->
+        <div class="form-group full">
+          <label>自有进货积分<span class="hint">（单月值）</span></label>
+          <div class="own-input-toggle">
+            <button id="a-own-tab-direct" class="active" onclick="switchOwnInputTab('a','direct')">直接输入积分</button>
+            <button id="a-own-tab-box" onclick="switchOwnInputTab('a','box')">按盒数计算</button>
+          </div>
+          <div id="a-own-direct">
+            <input type="number" id="c-own" placeholder="例：26000" min="0" value="26000" />
+          </div>
+          <div id="a-own-box" style="display:none;">
+            <div class="box-inputs">
+              <div class="box-row">
+                <div class="box-item">
+                  <div class="product-tag tag-t18">T18</div>
+                  <label>T18 盒数<span class="hint">×228积分/盒</span></label>
+                  <input type="number" id="a-box-t18" placeholder="0" min="0" oninput="calcOwnFromBoxes('a')" />
+                </div>
+                <div class="box-item">
+                  <div class="product-tag tag-zhi20">脂20</div>
+                  <label>脂20 盒数<span class="hint">×650积分/盒</span></label>
+                  <input type="number" id="a-box-zhi20" placeholder="0" min="0" oninput="calcOwnFromBoxes('a')" />
+                </div>
+                <div class="box-item">
+                  <div class="product-tag tag-card">会员卡</div>
+                  <label>纤体轻盈套组<span class="hint">94积分/张</span></label>
+                  <input type="number" id="a-card1-cnt" placeholder="张数" min="0" oninput="calcOwnFromBoxes('a')" />
+                </div>
+              </div>
+              <div class="box-row">
+                <div class="box-item">
+                  <div class="product-tag tag-card">会员卡</div>
+                  <label>肠道养护套组<span class="hint">94积分/张</span></label>
+                  <input type="number" id="a-card2-cnt" placeholder="张数" min="0" oninput="calcOwnFromBoxes('a')" />
+                </div>
+                <div class="box-item">
+                  <div class="product-tag tag-card">会员卡</div>
+                  <label>拾光肌T18套组<span class="hint">228积分/张</span></label>
+                  <input type="number" id="a-card3-cnt" placeholder="张数" min="0" oninput="calcOwnFromBoxes('a')" />
+                </div>
+              </div>
+              <div class="own-preview">自有积分合计：<span id="a-own-calc">0</span> 分</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>直属进货积分<span class="hint">（单月值）</span></label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="number" id="c-direct" placeholder="输入数值" min="0" value="0" style="flex:1;" />
+              <select id="c-direct-unit" style="height:42px;">
+                <option value="1">积分</option>
+                <option value="10000" selected>万</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>管理进货积分<span class="hint">（单月值）</span></label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="number" id="c-manage" placeholder="输入数值" min="0" value="0" style="flex:1;" />
+              <select id="c-manage-unit" style="height:42px;">
+                <option value="1">积分</option>
+                <option value="10000" selected>万</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn-calc" onclick="doCalcResult()">立即计算收益</button>
+      </div>
+    </div>
+
+    <!-- ========== MONTHLY MODE ========== -->
+    <div id="monthlyCalcSection" style="display:none;">
+      <div class="card">
+        <div class="card-title">逐月填写积分数据</div>
+        <!-- Progress -->
+        <div class="progress-wrap">
+          <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill" style="width:0%"></div></div>
+          <div class="progress-text" id="progressText">已填写 0 / 12 个月</div>
+        </div>
+        <!-- Tabs -->
+        <div class="month-tabs-wrap"><div class="month-tabs" id="monthTabs"></div></div>
+        <!-- Panels -->
+        <div id="monthPanels"></div>
+        <button class="btn-calc" onclick="doCalcMonthly()">汇总计算全年收益</button>
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div class="card result-card" id="resultCard">
+      <div class="card-title">
+        计算结果
+        <span id="levelBadge" class="level-badge"></span>
+      </div>
+      <div class="income-grid" id="incomeGrid"></div>
+      <div class="adjust-info" id="adjustInfo"></div>
+      <!-- Monthly detail -->
+      <div id="monthlyDetailSection" style="display:none;">
+        <hr class="section-divider" />
+        <div class="subsection-title">各月明细</div>
+        <div style="overflow-x:auto;">
+          <table class="month-summary-table" id="monthDetailTable">
+            <thead>
+              <tr>
+                <th>月份</th><th>等级</th><th>自有进货积分</th>
+                <th>直属积分</th><th>管理积分</th><th>月度补贴</th>
+                <th>管理补贴</th><th>年度服务补贴</th>
+                <th>特别额外补贴</th>
+              </tr>
+            </thead>
+            <tbody id="monthDetailBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">数据仅供参考，实际收益以财务系统为准</div>
+</div>
+
+<!-- 积分规则说明弹窗 -->
+<div class="rule-overlay" id="ruleOverlay" onclick="hideRuleModal(event)">
+  <div class="rule-modal" onclick="event.stopPropagation()">
+    <button class="rule-close" onclick="hideRuleModal()">✕</button>
+    <h3>💡 积分规则说明</h3>
+    <div class="rule-item">
+      <strong>常规董事自有积分：2.5万</strong><br>
+      默认每位董事每月向公司进货，产生 <strong>2.5万</strong> 自有进货积分。
+    </div>
+    <div class="rule-item">
+      <strong>增加新董事目标（招募新人）：</strong><br>
+      新董事向公司进货 100盒×650积分 = <strong>6.5万</strong> 自有积分。<br>
+      对上级（你）产生 <strong>6.5万直属/管理进货积分</strong>。<br>
+      同时新董事向上级老师购买 <strong>40盒×850元</strong>，上级从公司进货40盒×650积分，产生 <strong>2.6万自有进货积分</strong>；<br>
+      上级赚取差价 <strong>40×200元 = 8,000元</strong>。<br><br>
+      <strong>差价收益归属：</strong>只有<strong>直属渠道（一层）</strong>招募的新董事，我才能获得差价收益；管理渠道（二层）招募的新董事，差价收益归其直属上级老师。
+    </div>
+    <div class="rule-item purple-rule">
+      <strong>直属进货积分</strong> = 我的直属下级（一层）所有董事的自有进货积分之和。<br>
+      <strong>管理进货积分</strong> = 我的管理渠道（二层，由一层招募进来）所有董事的自有进货积分之和。
+    </div>
+    <div class="rule-item" style="background:#f0fdf4;border-color:#16a34a;">
+      <strong style="color:#16a34a;">积分来源汇总：</strong><br>
+      普通在职董事：默认 2.5万（可手动修改）<br>
+      新招募目标（直属）：新董事 6.5万 + 上级自有增加 2.6万 + 差价 8,000元<br>
+      新招募目标（管理）：新董事 6.5万 + 上级自有增加 2.6万（无差价收益）
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA MODEL
+// ============================================================
+let nextId = 1;
+function genId() { return nextId++; }
+
+// director: { id, name, ownPtsWan, newTargetType }
+// newTargetType: 'none' = 常规董事(2.5W), 'zhi20' = 脂20新董事(6.5W), 't18' = T18新董事(6.84W)
+let level1Directors = [];
+let level2Directors = []; // { id, name, ownPtsWan, newTargetType, parentId }
+let selectedL1Id = null; // 当前选中的L1董事ID
+
+// Points constants
+const REGULAR_OWN_PTS = 2.5;    // 常规董事默认自有积分（万）
+
+// 脂20新董事
+const NEW_ZHI20_OWN_PTS = 6.5;    // 脂20新董事自有积分（万）
+const ZHI20_PARENT_EXTRA_PTS = 2.6; // 上级为脂20新董事进货产生的自有积分（万）
+const ZHI20_DIFF_INCOME = 8000;    // 每招募脂20新董事差价收益
+
+// T18新董事
+const NEW_T18_OWN_PTS = 6.84;    // T18新董事自有积分（万）
+const T18_PARENT_EXTRA_PTS = 2.28; // 上级为T18新董事进货产生的自有积分（万）
+const T18_DIFF_INCOME = 3000;     // 每招募T18新董事差价收益
+
+// ========== 零售计算参数（从源代码提取） ==========
+const T18_PTS = 228;           // T18积分/盒
+const ZHI20_PTS = 650;         // 脂20积分/盒
+const T18_RETAIL = 468;        // T18零售价（元/盒）
+const ZHI20_RETAIL = 1480;     // 脂20零售价（元/盒）
+
+// 董事进货价配置（根据累加进货金额确定）
+const T18_COST = {
+  tier1: 228,  // >=59200元
+  tier2: 258,  // 29600-59200元
+  tier3: 318,  // 9800-29600元
+  tier4: 368   // <9800元
+};
+const ZHI20_COST = {
+  tier1: 650,  // >=59200元
+  tier2: 850,  // 29600-59200元
+  tier3: 980,  // 9800-29600元
+  tier4: 980   // <9800元
+};
+
+// 累加进货金额区间
+const TIER_THRESHOLDS = [
+  { min: 59200, t18Cost: T18_COST.tier1, zhi20Cost: ZHI20_COST.tier1, label: '≥59200元' },
+  { min: 29600, max: 59200, t18Cost: T18_COST.tier2, zhi20Cost: ZHI20_COST.tier2, label: '29600-59200元' },
+  { min: 9800, max: 29600, t18Cost: T18_COST.tier3, zhi20Cost: ZHI20_COST.tier3, label: '9800-29600元' },
+  { min: 0, max: 9800, t18Cost: T18_COST.tier4, zhi20Cost: ZHI20_COST.tier4, label: '<9800元' }
+];
+
+// 根据累加进货金额获取成本价
+function getCostByAmount(amount) {
+  for (const tier of TIER_THRESHOLDS) {
+    if (amount >= tier.min && (tier.max === undefined || amount < tier.max)) {
+      return { t18Cost: tier.t18Cost, zhi20Cost: tier.zhi20Cost, label: tier.label };
+    }
+  }
+  return { t18Cost: T18_COST.tier4, zhi20Cost: ZHI20_COST.tier4, label: '<9800元' };
+}
+
+// 会员卡零售利润
+const CARD1_RETAIL = 177;  // 纤体轻盈套组
+const CARD2_RETAIL = 200;  // 肠道养护套组
+const CARD3_RETAIL = 240;  // 拾光肌T18套组
+const CARD1_PTS = 94;      // 纤体轻盈套组积分
+const CARD2_PTS = 94;      // 肠道养护套组积分
+const CARD3_PTS = 228;     // 拾光肌T18套组积分
+
+/**
+ * 计算零售收入
+ * 如果提供了盒数 → 按盒数精确计算
+ * 否则 → 按 ownIntegral * (630/650) 估算
+ *
+ * 脂20和T18新董事分开计算，不重复计算
+ */
+function calcRetail(t18Boxes, zhi20Boxes, ownIntegral, card1Cnt, card2Cnt, card3Cnt) {
+  // 计算直属新董事数量（只有直属新董事的差价收益归我）
+  const newL1Zhi20Count = level1Directors.filter(d => d.newTargetType === 'zhi20').length;
+  const newL1T18Count = level1Directors.filter(d => d.newTargetType === 't18').length;
+  const newL2Zhi20Count = level2Directors.filter(d => d.newTargetType === 'zhi20').length;
+  const newL2T18Count = level2Directors.filter(d => d.newTargetType === 't18').length;
+  const totalNewCount = (newL1Zhi20Count + newL1T18Count + newL2Zhi20Count + newL2T18Count);
+
+  // 计算卖新董事的差价收益（这部分属于零售收入）- 脂20和T18分开计算
+  const marginIncome = newL1Zhi20Count * ZHI20_DIFF_INCOME + newL1T18Count * T18_DIFF_INCOME; // 单月差价收益
+
+  // 如果有新董事且自有积分不足，说明所有产品都卖给新董事了，此时零售收入 = 差价收益（保底）
+  // 脂20和T18分开计算所需最低积分
+  const minOwnForZhi20 = ZHI20_PARENT_EXTRA_PTS * (newL1Zhi20Count + newL2Zhi20Count) * 10000;
+  const minOwnForT18 = T18_PARENT_EXTRA_PTS * (newL1T18Count + newL2T18Count) * 10000;
+  const minOwnForNewDirectors = minOwnForZhi20 + minOwnForT18; // 转换为元
+
+  if (totalNewCount > 0 && ownIntegral <= minOwnForNewDirectors) {
+    return {
+      income: marginIncome, // 零售收入 = 卖新董事的差价收益
+      note: '',
+      byBox: false
+    };
+  }
+  
+  const cardIncome = card1Cnt * CARD1_RETAIL + card2Cnt * CARD2_RETAIL + card3Cnt * CARD3_RETAIL;
+  const hasProductBox = (t18Boxes > 0 || zhi20Boxes > 0);
+  const hasCard = (card1Cnt > 0 || card2Cnt > 0 || card3Cnt > 0);
+
+  if (hasProductBox || hasCard) {
+    // 计算累加进货金额
+    const totalAmount = t18Boxes * T18_RETAIL + zhi20Boxes * ZHI20_RETAIL;
+    // 根据累加进货金额获取成本价
+    const costInfo = getCostByAmount(totalAmount);
+
+    // 计算各产品利润
+    const t18Profit = t18Boxes > 0 ? t18Boxes * (T18_RETAIL - costInfo.t18Cost) : 0;
+    const zhi20Profit = zhi20Boxes > 0 ? zhi20Boxes * (ZHI20_RETAIL - costInfo.zhi20Cost) : 0;
+    const boxIncome = t18Profit + zhi20Profit;
+    const totalIncome = boxIncome + cardIncome;
+
+    // 构建说明
+    const parts = [];
+    if (t18Boxes > 0) parts.push(`T18×${t18Boxes}盒（零售${T18_RETAIL}元-成本${costInfo.t18Cost}元）`);
+    if (zhi20Boxes > 0) parts.push(`脂20×${zhi20Boxes}盒（零售${ZHI20_RETAIL}元-成本${costInfo.zhi20Cost}元）`);
+    if (card1Cnt > 0) parts.push(`纤体轻盈套组×${card1Cnt}张`);
+    if (card2Cnt > 0) parts.push(`肠道养护套组×${card2Cnt}张`);
+    if (card3Cnt > 0) parts.push(`拾光肌T18套组×${card3Cnt}张`);
+
+    let note = parts.join(' + ');
+    if (hasProductBox) {
+      note += `，T18/脂20按VIP复购价（零售价-成本价）计算，进货金额${costInfo.label}享董事成本价`;
+    }
+    if (hasCard) {
+      note += '，会员卡按新客首单会员卡价格计算';
+    }
+
+    return {
+      income: round2(totalIncome),
+      note: note,
+      byBox: true
+    };
+  } else {
+    // 如果没有新董事，或有多余积分可用于零售，按积分估算
+    const ZHI20_PROFIT = 630;  // 脂20纯利
+    
+    // 如果有新董事，需要扣除新董事进货占用的积分
+    let retailIntegral = ownIntegral;
+    if (totalNewCount > 0) {
+      // 扣除新董事进货所需积分（2.6W×新董事数量）
+      retailIntegral = Math.max(0, ownIntegral - minOwnForNewDirectors);
+    }
+    
+    let income = round2(retailIntegral * (ZHI20_PROFIT / ZHI20_PTS));
+    
+    // 规则1：如果有新董事，零售收入至少8000元保底
+    if (totalNewCount > 0 && income < 8000) {
+      income = 8000;
+    }
+    
+    const note = totalNewCount > 0 
+      ? `有${totalNewCount}个新董事，扣除新董事进货${(minOwnForNewDirectors/10000).toFixed(1)}万后，剩余${(retailIntegral/10000).toFixed(1)}万按脂20 VIP价格估算（每${ZHI20_PTS}积分≈${ZHI20_PROFIT}元纯利）`
+      : `按全部销售脂20 VIP价格估算（每${ZHI20_PTS}积分≈${ZHI20_PROFIT}元纯利）`;
+    
+    return {
+      income,
+      note: note,
+      byBox: false
+    };
+  }
+}
+
+// ============================================================
+// RULE MODAL
+// ============================================================
+function showRuleModal() {
+  document.getElementById('ruleOverlay').classList.add('show');
+}
+function hideRuleModal(e) {
+  if (!e || e.target === document.getElementById('ruleOverlay')) {
+    document.getElementById('ruleOverlay').classList.remove('show');
+  }
+}
+
+// ============================================================
+// RENDER TREE (Left to Right: Me → L1 → L2)
+// ============================================================
+function renderTree() {
+  const container = document.getElementById('treeContent');
+  container.innerHTML = '';
+
+  const tree = document.createElement('div');
+  tree.className = 'h-tree';
+
+  // ---- ROOT NODE ----
+  const colRoot = document.createElement('div');
+  colRoot.className = 'col-root';
+  colRoot.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;padding-right:0;';
+
+  const rootEl = document.createElement('div');
+  rootEl.className = 'root-node';
+  rootEl.style.position = 'relative';
+  rootEl.innerHTML = `
+    <div class="node-title">🙋 我</div>
+    <div class="node-sub">自有：<b>${getSelfOwnDisplay()}</b></div>
+  `;
+
+  if (level1Directors.length > 0) {
+    // Add connector line attached to root node
+    const line = document.createElement('div');
+    line.style.cssText = 'position:absolute;top:50%;right:-44px;width:44px;height:2px;background:linear-gradient(90deg,#ffcdd2,#ff758c);border-radius:1px;transform:translateY(-50%);';
+    rootEl.appendChild(line);
+  }
+
+  colRoot.appendChild(rootEl);
+  tree.appendChild(colRoot);
+
+  // ---- L1 GROUPS ----
+  if (level1Directors.length === 0 && true) {
+    // Just show empty placeholder + add buttons
+    const emptyArea = document.createElement('div');
+    emptyArea.style.cssText = 'display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding-left:40px;justify-content:center;';
+    emptyArea.innerHTML = `
+      <div style="color:#bbb;font-size:13px;padding:8px 0;">暂无直属董事，点击下方按钮添加</div>
+      <button class="add-node-btn" onclick="handleAddDirector('none')">＋ 添加直属董事</button>
+      <button class="add-node-btn new-target-btn" onclick="handleAddDirector('zhi20')">🎯 增加脂20新董事</button>
+      <button class="add-node-btn new-target-btn" onclick="handleAddDirector('t18')" style="border-color:#93c5fd;color:#2563eb;background:rgba(147,197,253,0.1);">🎯 增加T18新董事</button>
+    `;
+    tree.appendChild(emptyArea);
+  } else {
+    // L1 column
+    const colL1 = document.createElement('div');
+    colL1.className = 'col-level1';
+
+    level1Directors.forEach(d1 => {
+      const l1group = buildL1Group(d1);
+      colL1.appendChild(l1group);
+    });
+
+    // Add buttons row
+    const addRow = document.createElement('div');
+    addRow.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;';
+    const selectedInfo = selectedL1Id ? `（已选中董事${level1Directors.find(d=>d.id===selectedL1Id)?.name || ''}，添加为二层董事）` : '（添加为直属董事）';
+    addRow.innerHTML = `
+      <button class="add-node-btn" style="min-width:130px;height:38px;font-size:12px;" onclick="handleAddDirector('none')">＋ 添加直属董事</button>
+      <button class="add-node-btn new-target-btn" style="min-width:140px;height:38px;font-size:12px;" onclick="handleAddDirector('zhi20')">🎯 脂20新董事</button>
+      <button class="add-node-btn new-target-btn" style="min-width:140px;height:38px;font-size:12px;border-color:#93c5fd;color:#2563eb;background:rgba(147,197,253,0.1);" onclick="handleAddDirector('t18')">🎯 T18新董事</button>
+      ${selectedL1Id ? `<span style="font-size:11px;color:#ff6b35;align-self:center;">${selectedInfo}</span>` : ''}
+    `;
+    colL1.appendChild(addRow);
+
+    tree.appendChild(colL1);
+  }
+
+  container.appendChild(tree);
+  refreshStats();
+}
+
+function buildRootToL1Connector() {
+  const conn = document.createElement('div');
+  conn.style.cssText = 'width:44px;height:76px;flex-shrink:0;position:relative;';
+  conn.innerHTML = `<div style="position:absolute;top:50%;left:0;width:44px;height:2px;background:linear-gradient(90deg,#ffcdd2,#ff758c);border-radius:1px;transform:translateY(-50%);"></div>`;
+  return conn;
+}
+
+function buildL1Group(d1) {
+  const myL2 = level2Directors.filter(d => d.parentId === d1.id);
+
+  const group = document.createElement('div');
+  group.className = 'l1-group';
+  group.dataset.l1id = d1.id;
+
+  // L1 node
+  const nodeWrap = document.createElement('div');
+  nodeWrap.className = 'l1-node-wrap';
+
+  // 计算该直属董事的管理渠道新董事数量（区分类型）
+  const newL2Zhi20Count = myL2.filter(d => d.newTargetType === 'zhi20').length;
+  const newL2T18Count = myL2.filter(d => d.newTargetType === 't18').length;
+  const newL2Count = newL2Zhi20Count + newL2T18Count;
+
+  // 计算该直属董事的自有积分
+  let l1SelfOwnPts = d1.ownPtsWan;
+
+  // 规则：如果直属董事本人是新董事，需要管理新董事≥4个才开始计算额外积分
+  // 脂20新董事：6.5W + 2.6W×(n-3)
+  // T18新董事：6.84W + 2.28W×(n-3)
+  const isL1Zhi20 = d1.newTargetType === 'zhi20';
+  const isL1T18 = d1.newTargetType === 't18';
+  const isL1NewDirector = isL1Zhi20 || isL1T18;
+
+  if (newL2Count > 0 && isL1NewDirector) {
+    // 需要≥4个管理新董事才开始计算
+    if (newL2Count >= 4) {
+      if (isL1Zhi20) {
+        const extraOwn = ZHI20_PARENT_EXTRA_PTS * (newL2Count - 3);
+        l1SelfOwnPts = NEW_ZHI20_OWN_PTS + extraOwn;
+      } else if (isL1T18) {
+        const extraOwn = T18_PARENT_EXTRA_PTS * (newL2Count - 3);
+        l1SelfOwnPts = NEW_T18_OWN_PTS + extraOwn;
+      }
+    }
+  } else if (newL2Count > 0 && !isL1NewDirector) {
+    // 普通董事：只要有管理新董事就开始计算
+    const zhi20Pts = ZHI20_PARENT_EXTRA_PTS * newL2Zhi20Count;
+    const t18Pts = T18_PARENT_EXTRA_PTS * newL2T18Count;
+    const minOwnFromNewL2 = zhi20Pts + t18Pts;
+    l1SelfOwnPts = Math.max(d1.ownPtsWan, minOwnFromNewL2);
+  }
+
+  const isNew = d1.newTargetType !== 'none';
+  const newTypeLabel = isNew ? (d1.newTargetType === 't18' ? 'T18新董事' : '脂20新董事') : '';
+  const nodeDiv = document.createElement('div');
+  nodeDiv.className = 'director-node level1' + (isNew ? ' new-target' : '') + (selectedL1Id === d1.id ? ' selected' : '');
+  nodeDiv.id = 'node-l1-' + d1.id;
+  nodeDiv.style.cursor = 'pointer';
+  nodeDiv.innerHTML = `
+    <div class="node-header">
+      <div class="node-name-display" contenteditable="true" data-placeholder="${isNew ? '新目标姓名' : '董事姓名'}"
+        oninput="updateName('l1',${d1.id},this.textContent)">${d1.name}</div>
+      <input class="node-pts-inline" type="number" min="0" step="0.1" value="${l1SelfOwnPts.toFixed(2)}"
+        oninput="updatePts('l1',${d1.id},this.value)" title="编辑积分" />
+      <span class="node-pts-unit-inline">万</span>
+      ${isNew ? `<span class="new-target-badge">${newTypeLabel}</span>` : ''}
+      <button class="node-delete-btn" onclick="deleteLevel1(${d1.id})" title="删除">✕</button>
+    </div>
+  `;
+  // 先设置innerHTML，再绑定onclick（避免innerHTML覆盖事件）
+  nodeDiv.addEventListener('click', (e) => {
+    // 忽略点击删除按钮和积分输入框的事件
+    if (e.target.classList.contains('node-delete-btn') || e.target.classList.contains('node-pts-inline')) return;
+    // 点击名字区域也会选中该董事
+    selectL1(d1.id);
+  });
+  nodeWrap.appendChild(nodeDiv);
+  group.appendChild(nodeWrap);
+
+  // connector L1→L2
+  if (myL2.length > 0) {
+    const l1l2conn = document.createElement('div');
+    l1l2conn.style.cssText = 'width:40px;flex-shrink:0;display:flex;align-items:center;justify-content:center;';
+    l1l2conn.innerHTML = `<div style="width:40px;height:2px;background:linear-gradient(90deg,#ddd6fe,#a78bfa);border-radius:1px;"></div>`;
+    group.appendChild(l1l2conn);
+  } else {
+    // Small gap
+    const gap = document.createElement('div');
+    gap.style.cssText = 'width:12px;flex-shrink:0;';
+    group.appendChild(gap);
+  }
+
+  // L2 column for this L1
+  const colL2 = document.createElement('div');
+  colL2.className = 'col-level2';
+  colL2.id = 'l2col-' + d1.id;
+
+  myL2.forEach(d2 => {
+    const n2 = buildL2Node(d2);
+    colL2.appendChild(n2);
+  });
+
+  group.appendChild(colL2);
+  return group;
+}
+
+function buildL2Node(d2) {
+  const isNew = d2.newTargetType !== 'none';
+  const newTypeLabel = isNew ? (d2.newTargetType === 't18' ? 'T18新董事' : '脂20新董事') : '';
+  const wrap = document.createElement('div');
+  const nodeDiv = document.createElement('div');
+  nodeDiv.className = 'director-node level2' + (isNew ? ' new-target' : '');
+  nodeDiv.id = 'node-l2-' + d2.id;
+  nodeDiv.innerHTML = `
+    <div class="node-header">
+      <div class="node-name-display" contenteditable="true" data-placeholder="${isNew ? '新目标姓名' : '董事姓名'}"
+        oninput="updateName('l2',${d2.id},this.textContent)">${d2.name}</div>
+      <input class="node-pts-inline" type="number" min="0" step="0.1" value="${d2.ownPtsWan}"
+        oninput="updatePts('l2',${d2.id},this.value)" title="编辑积分" />
+      <span class="node-pts-unit-inline">万</span>
+      ${isNew ? `<span class="new-target-badge">${newTypeLabel}</span>` : ''}
+      <button class="node-delete-btn" onclick="deleteLevel2(${d2.id})" title="删除">✕</button>
+    </div>
+  `;
+  wrap.appendChild(nodeDiv);
+  return wrap;
+}
+
+/* 移除头像函数 - 用户要求去掉圆形头像
+function avatarChar(name) {
+  return name ? name[0] : '?';
+}
+*/
+
+function escHtml(s) {
+  if (!s) return '';
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function getSelfOwnDisplay() {
+  // 直属新董事的积分给直属上级，不是给"我"
+  // 脂20新董事：2.6W × 数量；T18新董事：2.28W × 数量（分开计算，不重复）
+  const newL1Zhi20Count = level1Directors.filter(d => d.newTargetType === 'zhi20').length;
+  const newL1T18Count = level1Directors.filter(d => d.newTargetType === 't18').length;
+
+  // 如果有直属新董事，自有进货积分 = max(2.5万, 脂20贡献 + T18贡献)
+  // 脂20新董事需要向我购买40盒，产生2.6万自有积分
+  // T18新董事需要向我购买，产生2.28万自有积分
+  if (newL1Zhi20Count > 0 || newL1T18Count > 0) {
+    const zhi20Pts = ZHI20_PARENT_EXTRA_PTS * newL1Zhi20Count;
+    const t18Pts = T18_PARENT_EXTRA_PTS * newL1T18Count;
+    const minOwnPoints = Math.max(REGULAR_OWN_PTS, zhi20Pts + t18Pts);
+    return minOwnPoints.toFixed(2) + '万';
+  }
+
+  // 没有直属新董事，默认2.5万
+  return REGULAR_OWN_PTS.toFixed(1) + '万';
+}
+
+// ============================================================
+// SELECTION
+// ============================================================
+function selectL1(id) {
+  if (selectedL1Id === id) {
+    selectedL1Id = null; // 取消选中
+  } else {
+    selectedL1Id = id; // 选中
+  }
+  renderTree();
+}
+
+// 根据选中状态添加董事
+// 如果选中了L1董事，则添加到该L1下面（作为L2）
+// 如果没有选中L1，则添加为直属董事（L1）
+function handleAddDirector(newTargetType) {
+  if (selectedL1Id) {
+    // 选中L1时，添加为该L1下的L2
+    addLevel2(selectedL1Id, newTargetType);
+  } else {
+    // 未选中L1时，添加为直属L1
+    addLevel1(newTargetType);
+  }
+}
+
+// ============================================================
+// CRUD
+// ============================================================
+// newTargetType: 'none', 'zhi20', 't18'
+function addLevel1(newTargetType) {
+  const nextIndex = level1Directors.length + 1;
+  let ownPts = REGULAR_OWN_PTS;
+  if (newTargetType === 'zhi20') ownPts = NEW_ZHI20_OWN_PTS;
+  else if (newTargetType === 't18') ownPts = NEW_T18_OWN_PTS;
+
+  level1Directors.push({
+    id: genId(),
+    name: '董事' + nextIndex,
+    ownPtsWan: ownPts,
+    newTargetType: newTargetType
+  });
+  renderTree();
+  // 添加新董事后更新自有积分默认值
+  updateOwnInputDefault();
+}
+
+function deleteLevel1(id) {
+  if (selectedL1Id === id) {
+    selectedL1Id = null; // 取消选中
+  }
+  level1Directors = level1Directors.filter(d => d.id !== id);
+  level2Directors = level2Directors.filter(d => d.parentId !== id);
+  renderTree();
+  // 删除新董事后更新自有积分默认值
+  updateOwnInputDefault();
+}
+
+function addLevel2(parentId, newTargetType) {
+  const siblings = level2Directors.filter(d => d.parentId === parentId);
+  const nextIndex = siblings.length + 1;
+  let ownPts = REGULAR_OWN_PTS;
+  if (newTargetType === 'zhi20') ownPts = NEW_ZHI20_OWN_PTS;
+  else if (newTargetType === 't18') ownPts = NEW_T18_OWN_PTS;
+
+  const parent = level1Directors.find(d => d.id === parentId);
+  const parentName = parent ? parent.name : '董事';
+
+  level2Directors.push({
+    id: genId(),
+    name: parentName + '-' + nextIndex,
+    ownPtsWan: ownPts,
+    newTargetType: newTargetType,
+    parentId: parentId
+  });
+  renderTree();
+  // 添加新董事后更新自有积分默认值
+  updateOwnInputDefault();
+}
+
+function deleteLevel2(id) {
+  level2Directors = level2Directors.filter(d => d.id !== id);
+  renderTree();
+  // 删除新董事后更新自有积分默认值
+  updateOwnInputDefault();
+}
+
+function updateName(level, id, val) {
+  const arr = level === 'l1' ? level1Directors : level2Directors;
+  const d = arr.find(d => d.id === id);
+  if (d) {
+    d.name = val;
+    const prefix = level === 'l1' ? 'node-l1-' : 'node-l2-';
+    const avatar = document.querySelector(`#${prefix}${id} .node-avatar`);
+    if (avatar) avatar.textContent = avatarChar(val);
+    refreshStats();
+  }
+}
+
+function updatePts(level, id, val) {
+  const arr = level === 'l1' ? level1Directors : level2Directors;
+  const d = arr.find(d => d.id === id);
+  if (d) {
+    d.ownPtsWan = parseFloat(val) || 0;
+    refreshStats();
+  }
+}
+
+// ============================================================
+// STATS
+// ============================================================
+function refreshStats() {
+  // 直属进货积分：一层直属董事的自有进货积分之和
+  let directPts = 0;
+  level1Directors.forEach(d => { directPts += (d.ownPtsWan || 0); });
+
+  // 管理进货积分：二层管理董事的自有进货积分之和
+  let managePts = 0;
+  level2Directors.forEach(d => { managePts += (d.ownPtsWan || 0); });
+
+  // 差价收益：只有直属董事（L1）招募新目标才有差价收益，管理董事（L2）招募没有
+  // 脂20新董事差价8000元，T18新董事差价3000元（分开计算不重复）
+  const newL1Zhi20Count = level1Directors.filter(d => d.newTargetType === 'zhi20').length;
+  const newL1T18Count = level1Directors.filter(d => d.newTargetType === 't18').length;
+  const margin = newL1Zhi20Count * ZHI20_DIFF_INCOME + newL1T18Count * T18_DIFF_INCOME;
+
+  // 直属新董事的积分给直属上级（不是给我）
+  // 脂20新董事：2.6W×数量；T18新董事：2.28W×数量（分开计算不重复）
+  const newL1Count = newL1Zhi20Count + newL1T18Count;
+  let selfOwnPts;
+  if (newL1Count > 0) {
+    const zhi20Pts = ZHI20_PARENT_EXTRA_PTS * newL1Zhi20Count;
+    const t18Pts = T18_PARENT_EXTRA_PTS * newL1T18Count;
+    selfOwnPts = Math.max(REGULAR_OWN_PTS, zhi20Pts + t18Pts);
+  } else {
+    selfOwnPts = REGULAR_OWN_PTS;
+  }
+
+  document.getElementById('stat-own').textContent = selfOwnPts.toFixed(2) + '万';
+  document.getElementById('stat-direct').textContent = directPts > 0 ? directPts.toFixed(1) + '万' : '0';
+  document.getElementById('stat-manage').textContent = managePts > 0 ? managePts.toFixed(1) + '万' : '0';
+  document.getElementById('stat-margin').textContent = margin > 0 ? (margin >= 10000 ? (margin/10000).toFixed(1)+'万元' : margin.toLocaleString()+'元') : '0元';
+}
+
+// ============================================================
+// SYNC TO CALCULATOR
+// ============================================================
+function syncToCalc() {
+  // 直属新董事的积分给直属上级（不是给我）
+  // 脂20新董事：2.6W×数量；T18新董事：2.28W×数量（分开计算不重复）
+  const newL1Zhi20Count = level1Directors.filter(d => d.newTargetType === 'zhi20').length;
+  const newL1T18Count = level1Directors.filter(d => d.newTargetType === 't18').length;
+  const newL1Count = newL1Zhi20Count + newL1T18Count;
+  let selfOwnPts;
+
+  if (newL1Count > 0) {
+    const zhi20Pts = ZHI20_PARENT_EXTRA_PTS * newL1Zhi20Count;
+    const t18Pts = T18_PARENT_EXTRA_PTS * newL1T18Count;
+    selfOwnPts = Math.max(REGULAR_OWN_PTS, zhi20Pts + t18Pts);
+  } else {
+    selfOwnPts = REGULAR_OWN_PTS;
+  }
+
+  document.getElementById('c-own').value = Math.round(selfOwnPts * 10000); // 转换为整数，避免小数点问题
+  document.getElementById('c-own').dataset.userModified = 'true'; // 标记为已同步，不再自动更新
+
+  let directPts = 0;
+  level1Directors.forEach(d => { directPts += (d.ownPtsWan || 0); });
+
+  let managePts = 0;
+  level2Directors.forEach(d => { managePts += (d.ownPtsWan || 0); });
+
+  document.getElementById('c-direct').value = directPts.toFixed(2);
+  document.getElementById('c-direct-unit').value = '10000';
+  document.getElementById('c-manage').value = managePts.toFixed(2);
+  document.getElementById('c-manage-unit').value = '10000';
+
+  document.getElementById('syncHint').style.display = 'block';
+  switchMainTab('calc');
+}
+
+// ============================================================
+// TAB SWITCH
+// ============================================================
+function switchMainTab(tab) {
+  document.querySelectorAll('.main-tab').forEach((btn, i) => {
+    btn.classList.toggle('active', (i === 0 && tab === 'map') || (i === 1 && tab === 'calc'));
+  });
+  document.getElementById('mapSection').style.display = tab === 'map' ? 'block' : 'none';
+  document.getElementById('calcSection').style.display = tab === 'calc' ? 'block' : 'none';
+}
+
+// ============================================================
+// INCOME CALCULATOR
+// ============================================================
+const COMBINED_LEVEL_MAP = [
+  [25000,480000,2880000,'荣誉董事',{own:0,direct:0.30,manage:0.06}],
+  [25000,360000,1440000,'执行董事',{own:0,direct:0.24,manage:0.06}],
+  [25000,240000, 480000,'资深董事',{own:0,direct:0.22,manage:0.05}],
+  [25000,160000, 160000,'高级董事',{own:0,direct:0.18,manage:0.05}],
+  [25000, 65000,     0,'中级董事',{own:0,direct:0.16,manage:0.00}],
+  [25000, 25000,     0,'初级董事',{own:0,direct:0.14,manage:0.0 }]
+];
+
+const DIRECT_MANAGE_RATIO = { '高级董事':1, '资深董事':2, '执行董事':4, '荣誉董事':6 };
+
+function getCombinedLevel(own, direct, manage) {
+  for (const [tO,tD,tM,level,ratios] of COMBINED_LEVEL_MAP)
+    if (own>=tO && direct>=tD && manage>=tM) return [level,ratios];
+  return ['未达标',{own:0,direct:0,manage:0}];
+}
+
+function round2(v){ return Math.round(v*100)/100; }
+function fmt(v){ return v.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+function getAnnualLevel(currentLevel, calcMonths, origOwnTotal, levelCounts) {
+  if (!levelCounts) levelCounts = {};
+  const seniorAndAbove = (levelCounts['资深董事']||0)+(levelCounts['执行董事']||0)+(levelCounts['荣誉董事']||0);
+  const execAndAbove = (levelCounts['执行董事']||0)+(levelCounts['荣誉董事']||0);
+  if ((levelCounts['荣誉董事']||0)>=9 && origOwnTotal>=225000) return '年度荣誉';
+  if (execAndAbove>=9 && origOwnTotal>=225000) return '年度执行';
+  if (seniorAndAbove>=8 && origOwnTotal>=200000) return '年度资深';
+  const highAndAbove = seniorAndAbove+(levelCounts['高级董事']||0);
+  if (highAndAbove>=8 && origOwnTotal>=200000) return '年度高级';
+  const midAndAbove = highAndAbove+(levelCounts['中级董事']||0);
+  if (midAndAbove>=6 && origOwnTotal>=150000) return '年度中级';
+  const entryAndAbove = midAndAbove+(levelCounts['初级董事']||0);
+  if (entryAndAbove>=6 && origOwnTotal>=150000) return '年度初级';
+  return '未达成年度级别';
+}
+
+function calcSpecialExtra(levelCounts) {
+  const BASE = {'高级董事':12500,'资深董事':50000,'执行董事':150000,'荣誉董事':300000};
+  const highAndAbove = (levelCounts['高级董事']||0)+(levelCounts['资深董事']||0)+(levelCounts['执行董事']||0)+(levelCounts['荣誉董事']||0);
+  let totalAmount = 0;
+  const details = [];
+  if (highAndAbove >= 7) {
+    ['高级董事','资深董事','执行董事','荣誉董事'].forEach(level => {
+      const count = levelCounts[level]||0;
+      if (count>0) { const a=count*BASE[level]; totalAmount+=a; details.push(`${level}${count}次×${BASE[level]/10000}W=${a/10000}W`); }
+    });
+  } else if (highAndAbove >= 6) {
+    const hc=levelCounts['荣誉董事']||0; if(hc>0){const a=hc*BASE['执行董事'];totalAmount+=a;details.push(`荣誉${hc}次→按执行=${a/10000}W`);}
+    const ec=levelCounts['执行董事']||0; if(ec>0){const a=ec*BASE['资深董事'];totalAmount+=a;details.push(`执行${ec}次→按资深=${a/10000}W`);}
+    const sc=levelCounts['资深董事']||0; if(sc>0){const a=sc*BASE['资深董事'];totalAmount+=a;details.push(`资深${sc}次=${a/10000}W`);}
+    const gc=levelCounts['高级董事']||0; if(gc>0){const a=gc*BASE['高级董事'];totalAmount+=a;details.push(`高级${gc}次=${a/10000}W`);}
+  } else {
+    details.push(`高级及以上共${highAndAbove}次，不足6次，无特别额外补贴`);
+  }
+  return { amount: totalAmount, note: details.join('；') || '无特别额外补贴' };
+}
+
+function doCalcResult() {
+  // 获取自有积分（根据输入模式）
+  let ownVal;
+  const isBoxMode = document.getElementById('a-own-tab-box') && document.getElementById('a-own-tab-box').classList.contains('active');
+  if (isBoxMode) {
+    ownVal = calcOwnFromBoxes('a');
+    document.getElementById('c-own').value = ownVal; // 同步到主输入框
+  } else {
+    ownVal = parseFloat(document.getElementById('c-own').value) || 0;
+  }
+
+  // 获取盒数（用于零售计算）
+  const boxCounts = isBoxMode ? {
+    t18: parseFloat(document.getElementById('a-box-t18')?.value) || 0,
+    zhi20: parseFloat(document.getElementById('a-box-zhi20')?.value) || 0,
+    card1: parseFloat(document.getElementById('a-card1-cnt')?.value) || 0,
+    card2: parseFloat(document.getElementById('a-card2-cnt')?.value) || 0,
+    card3: parseFloat(document.getElementById('a-card3-cnt')?.value) || 0
+  } : {t18:0, zhi20:0, card1:0, card2:0, card3:0};
+
+  const directUnit = parseFloat(document.getElementById('c-direct-unit').value) || 1;
+  const manageUnit = parseFloat(document.getElementById('c-manage-unit').value) || 1;
+  const directVal = (parseFloat(document.getElementById('c-direct').value) || 0) * directUnit;
+  const manageVal = (parseFloat(document.getElementById('c-manage').value) || 0) * manageUnit;
+
+  let adjOwn = ownVal, adjDirect = directVal;
+  if (adjOwn < 25000) {
+    adjDirect = Math.max(adjDirect - (25000 - adjOwn), 0);
+    adjOwn = 25000;
+  }
+
+  const [currentLevel, ratios] = getCombinedLevel(adjOwn, adjDirect, manageVal);
+  const calcMonths = 12;
+  const levelCounts = {};
+  if (currentLevel !== '未达标') levelCounts[currentLevel] = 12;
+
+  let mgmtMonthly = 0;
+  if (ownVal >= 25000)
+    mgmtMonthly = {'初级董事':0,'中级董事':0,'高级董事':1560,'资深董事':16440,'执行董事':70960,'荣誉董事':217955}[currentLevel] ?? 0;
+
+  const origOwnTotal = ownVal * calcMonths;
+  const annualRate = {'初级董事':0.03,'中级董事':0.04,'高级董事':0.06,'资深董事':0.07,'执行董事':0.09,'荣誉董事':0.11};
+  const prevAnnualRate = {'高级董事':0.04,'资深董事':0.06,'执行董事':0.07,'荣誉董事':0.09};
+  let annualService = 0;
+  const rate = annualRate[currentLevel] ?? 0;
+  if (['初级董事','中级董事'].includes(currentLevel)) {
+    if (calcMonths>=6 && origOwnTotal>=150000) annualService = round2(adjDirect*calcMonths*rate);
+  } else if (['高级董事','资深董事','执行董事','荣誉董事'].includes(currentLevel)) {
+    const minMonths = ['高级董事','资深董事'].includes(currentLevel) ? 8 : 9;
+    const minIntegral = ['高级董事','资深董事'].includes(currentLevel) ? 200000 : 225000;
+    if (calcMonths>=minMonths && origOwnTotal>=minIntegral) {
+      const excessDirect = Math.max(0, adjDirect - manageVal);
+      const normalDirect = adjDirect - excessDirect;
+      const prevRate = prevAnnualRate[currentLevel] ?? rate;
+      annualService = round2((normalDirect * rate + excessDirect * prevRate) * calcMonths);
+    }
+  }
+
+  const annualLevel = getAnnualLevel(currentLevel, calcMonths, origOwnTotal, levelCounts);
+
+  let monthlyTotal;
+  if (['高级董事','资深董事','执行董事','荣誉董事'].includes(currentLevel)) {
+    const ratio = DIRECT_MANAGE_RATIO[currentLevel] || 1;
+    const directBasedOnManage = manageVal / ratio;
+    const prevLevelDirectRatio = {'高级董事':0.16,'资深董事':0.18,'执行董事':0.22,'荣誉董事':0.24}[currentLevel] || ratios.direct;
+    let d1=0,d2=0;
+    if (adjDirect <= directBasedOnManage) { d1 = adjDirect * ratios.direct; }
+    else { d1 = directBasedOnManage * ratios.direct; d2 = (adjDirect-directBasedOnManage)*prevLevelDirectRatio; }
+    monthlyTotal = adjOwn*(ratios.own||0) + d1 + d2 + manageVal*ratios.manage;
+  } else {
+    monthlyTotal = adjOwn*(ratios.own||0)+adjDirect*(ratios.direct||0)+manageVal*(ratios.manage||0);
+  }
+
+  // 零售收入计算（根据盒数或积分估算，差价收益已包含在calcRetail中）
+  const retail = calcRetail(boxCounts.t18, boxCounts.zhi20, ownVal, boxCounts.card1, boxCounts.card2, boxCounts.card3);
+  const retailIncome = retail.income * 12; // 年度汇总模式乘以12个月
+
+  const mgmtAnnual = round2(mgmtMonthly * calcMonths);
+  const special = calcSpecialExtra(levelCounts);
+  const monthlyAnnual = round2(monthlyTotal * calcMonths);
+  const totalIncome = retailIncome + monthlyAnnual + round2(annualService) + mgmtAnnual + special.amount;
+
+  const badge = document.getElementById('levelBadge');
+  const displayLevel = annualLevel || '未达成年度级别';
+  badge.textContent = displayLevel;
+  badge.className = 'level-badge level-' + displayLevel;
+
+  const items = [
+    {label:'零售收入（全年）', value: retailIncome, unit:'元', note: retail.note},
+    {label:'月度服务补贴（单月）', value: round2(monthlyTotal), unit:'元/月'},
+    {label:'月度服务补贴（全年）', value: monthlyAnnual, unit:'元'},
+    {label:'年度服务补贴', value: annualService, unit:'元'},
+    {label:'月度管理补贴（全年）', value: mgmtAnnual, unit:'元'},
+    {label:'年度特别额外补贴', value: special.amount, unit:'元', note: special.note},
+    {label:'🏆 全年综合总收入', value: round2(totalIncome), unit:'元', total:true}
+  ];
+
+  const grid = document.getElementById('incomeGrid');
+  grid.innerHTML = '';
+  items.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'income-item' + (item.total?' total-item':item.highlight?' highlight':'');
+    div.innerHTML = `<div class="item-label">${item.label}</div>
+      <div class="item-value">${fmt(item.value)}<span>${item.unit||'元'}</span></div>
+      ${item.note ? `<div style="font-size:11px;color:#bbb;margin-top:3px;">📌 ${item.note}</div>` : ''}`;
+    grid.appendChild(div);
+  });
+
+  const adjustInfo = document.getElementById('adjustInfo');
+  let lines = [];
+  if (ownVal < 25000) {
+    const deficit = 25000 - ownVal;
+    if (directVal >= deficit) lines.push(`⚠️ 自有积分不足 25,000，已从直属积分中补足 <strong>${deficit.toLocaleString()}</strong> 积分`);
+    else lines.push(`⚠️ 自有积分不足 25,000，无法完全补足`);
+  }
+  if (currentLevel === '未达标') lines.push(`📌 当前积分数据未达到最低等级（初级董事：自有≥2.5万、直属≥2.5万）`);
+  adjustInfo.innerHTML = lines.join('<br/>');
+
+  const card = document.getElementById('resultCard');
+  card.style.display = 'block';
+  card.classList.remove('animate-in');
+  void card.offsetWidth;
+  card.classList.add('animate-in');
+  setTimeout(() => card.scrollIntoView({behavior:'smooth',block:'start'}), 50);
+}
+
+// ============================================================
+// CALCULATOR MODE FUNCTIONS
+// ============================================================
+let currentCalcMode = 'annual';
+
+function switchCalcMode(mode) {
+  currentCalcMode = mode;
+  document.getElementById('modeAnnualBtn').classList.toggle('active', mode==='annual');
+  document.getElementById('modeMonthlyBtn').classList.toggle('active', mode==='monthly');
+  document.getElementById('annualCalcSection').style.display = mode==='annual' ? 'block' : 'none';
+  document.getElementById('monthlyCalcSection').style.display = mode==='monthly' ? 'block' : 'none';
+  document.getElementById('resultCard').style.display = 'none';
+  
+  // 切换到逐月模式时，确保月份表单已初始化
+  if (mode === 'monthly') {
+    setTimeout(() => {
+      if (!document.getElementById('monthTabs').hasChildNodes()) {
+        initMonthlyForm();
+      }
+      switchMonth(currentMonth);
+    }, 10);
+  }
+}
+
+function switchOwnInputTab(prefix, tab) {
+  document.getElementById(`${prefix}-own-tab-direct`).classList.toggle('active', tab==='direct');
+  document.getElementById(`${prefix}-own-tab-box`).classList.toggle('active', tab==='box');
+  document.getElementById(`${prefix}-own-direct`).style.display = tab==='direct' ? '' : 'none';
+  document.getElementById(`${prefix}-own-box`).style.display = tab==='box' ? '' : 'none';
+}
+
+function calcOwnFromBoxes(prefix) {
+  const t18 = parseFloat(document.getElementById(`${prefix}-box-t18`)?.value)||0;
+  const zhi20 = parseFloat(document.getElementById(`${prefix}-box-zhi20`)?.value)||0;
+  const c1 = parseFloat(document.getElementById(`${prefix}-card1-cnt`)?.value)||0;
+  const c2 = parseFloat(document.getElementById(`${prefix}-card2-cnt`)?.value)||0;
+  const c3 = parseFloat(document.getElementById(`${prefix}-card3-cnt`)?.value)||0;
+  const total = Math.round(t18*T18_PTS + zhi20*ZHI20_PTS + c1*CARD1_PTS + c2*CARD2_PTS + c3*CARD3_PTS);
+  const el = document.getElementById(`${prefix}-own-calc`);
+  if (el) el.textContent = total.toLocaleString();
+  return total;
+}
+
+function getBoxCounts(prefix) {
+  const isBox = document.getElementById(`${prefix}-own-tab-box`)?.classList.contains('active');
+  if (isBox) {
+    return {
+      t18: parseFloat(document.getElementById(`${prefix}-box-t18`)?.value)||0,
+      zhi20: parseFloat(document.getElementById(`${prefix}-box-zhi20`)?.value)||0,
+      card1: parseFloat(document.getElementById(`${prefix}-card1-cnt`)?.value)||0,
+      card2: parseFloat(document.getElementById(`${prefix}-card2-cnt`)?.value)||0,
+      card3: parseFloat(document.getElementById(`${prefix}-card3-cnt`)?.value)||0
+    };
+  }
+  return {t18:0, zhi20:0, card1:0, card2:0, card3:0};
+}
+
+// ============================================================
+// MONTHLY MODE LOGIC
+// ============================================================
+const MONTHS = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+let monthlyData = {}; // { monthIndex: { own, direct, manage, t18, zhi20, card1, card2, card3 } }
+let currentMonth = 0;
+
+function initMonthlyForm() {
+  const tabsContainer = document.getElementById('monthTabs');
+  const panelsContainer = document.getElementById('monthPanels');
+  
+  tabsContainer.innerHTML = '';
+  panelsContainer.innerHTML = '';
+  monthlyData = {};
+  
+  MONTHS.forEach((month, idx) => {
+    // 创建标签
+    const tab = document.createElement('button');
+    tab.className = 'month-tab';
+    tab.textContent = month;
+    tab.onclick = () => switchMonth(idx);
+    tabsContainer.appendChild(tab);
+    
+    // 创建面板
+    const panel = document.createElement('div');
+    panel.className = 'month-panel';
+    panel.id = `month-panel-${idx}`;
+    panel.innerHTML = `
+      <div class="month-header">
+        <div class="month-name">${month} 数据</div>
+        <div class="month-nav">
+          <button onclick="switchMonth(${idx-1})" ${idx===0?'disabled':''}>⬅️ 上月</button>
+          <button onclick="switchMonth(${idx+1})" ${idx===11?'disabled':''}>下月 ➡️</button>
+          <button class="copy-prev-btn" onclick="copyPrevMonth(${idx})" ${idx===0?'disabled':''}>复制上月</button>
+        </div>
+      </div>
+      
+      <div class="form-group full">
+        <label>自有进货积分</label>
+        <div class="own-input-toggle">
+          <button id="m${idx}-own-tab-direct" class="active" onclick="switchOwnInputTab('m${idx}','direct')">直接输入积分</button>
+          <button id="m${idx}-own-tab-box" onclick="switchOwnInputTab('m${idx}','box')">按盒数计算</button>
+        </div>
+        <div id="m${idx}-own-direct">
+          <input type="number" id="m${idx}-own" placeholder="例：26000" min="0" value="26000" />
+        </div>
+        <div id="m${idx}-own-box" style="display:none;">
+          <div class="box-inputs">
+            <div class="box-row">
+              <div class="box-item">
+                <div class="product-tag tag-t18">T18</div>
+                <label>T18 盒数<span class="hint">×228积分/盒</span></label>
+                <input type="number" id="m${idx}-box-t18" placeholder="0" min="0" oninput="calcOwnFromBoxes('m${idx}')" />
+              </div>
+              <div class="box-item">
+                <div class="product-tag tag-zhi20">脂20</div>
+                <label>脂20 盒数<span class="hint">×650积分/盒</span></label>
+                <input type="number" id="m${idx}-box-zhi20" placeholder="0" min="0" oninput="calcOwnFromBoxes('m${idx}')" />
+              </div>
+              <div class="box-item">
+                <div class="product-tag tag-card">会员卡</div>
+                <label>纤体轻盈套组<span class="hint">94积分/张</span></label>
+                <input type="number" id="m${idx}-card1-cnt" placeholder="张数" min="0" oninput="calcOwnFromBoxes('m${idx}')" />
+              </div>
+            </div>
+            <div class="box-row">
+              <div class="box-item">
+                <div class="product-tag tag-card">会员卡</div>
+                <label>肠道养护套组<span class="hint">94积分/张</span></label>
+                <input type="number" id="m${idx}-card2-cnt" placeholder="张数" min="0" oninput="calcOwnFromBoxes('m${idx}')" />
+              </div>
+              <div class="box-item">
+                <div class="product-tag tag-card">会员卡</div>
+                <label>拾光肌T18套组<span class="hint">228积分/张</span></label>
+                <input type="number" id="m${idx}-card3-cnt" placeholder="张数" min="0" oninput="calcOwnFromBoxes('m${idx}')" />
+              </div>
+            </div>
+            <div class="own-preview">自有积分合计：<span id="m${idx}-own-calc">0</span> 分</div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="form-grid">
+        <div class="form-group">
+          <label>直属进货积分</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="number" id="m${idx}-direct" placeholder="输入数值" min="0" value="0" style="flex:1;" />
+            <select id="m${idx}-direct-unit" style="height:42px;">
+              <option value="1">积分</option>
+              <option value="10000" selected>万</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>管理进货积分</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="number" id="m${idx}-manage" placeholder="输入数值" min="0" value="0" style="flex:1;" />
+            <select id="m${idx}-manage-unit" style="height:42px;">
+              <option value="1">积分</option>
+              <option value="10000" selected>万</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    `;
+    panelsContainer.appendChild(panel);
+    
+    // 初始化数据
+    monthlyData[idx] = {
+      own: 26000,
+      direct: 0,
+      manage: 0,
+      t18: 0,
+      zhi20: 0,
+      card1: 0,
+      card2: 0,
+      card3: 0
+    };
+  });
+  
+  switchMonth(0);
+  updateProgress();
+}
+
+function switchMonth(idx) {
+  if (idx < 0 || idx > 11) return;
+  currentMonth = idx;
+  
+  // 更新标签状态
+  document.querySelectorAll('.month-tab').forEach((tab, i) => {
+    const hasData = monthlyData[i] && (
+      monthlyData[i].own !== 26000 || 
+      monthlyData[i].direct > 0 || 
+      monthlyData[i].manage > 0
+    );
+    tab.classList.toggle('active', i === idx);
+    tab.classList.toggle('filled', hasData);
+  });
+  
+  // 更新面板显示
+  document.querySelectorAll('.month-panel').forEach((panel, i) => {
+    panel.classList.toggle('active', i === idx);
+  });
+}
+
+function copyPrevMonth(idx) {
+  if (idx <= 0) return;
+  const prev = monthlyData[idx - 1];
+  if (!prev) return;
+  
+  // 复制数据
+  monthlyData[idx] = { ...prev };
+  
+  // 更新UI
+  const prefix = `m${idx}`;
+  const prevPrefix = `m${idx-1}`;
+  
+  document.getElementById(`${prefix}-own`).value = document.getElementById(`${prevPrefix}-own`).value;
+  document.getElementById(`${prefix}-direct`).value = document.getElementById(`${prevPrefix}-direct`).value;
+  document.getElementById(`${prefix}-direct-unit`).value = document.getElementById(`${prevPrefix}-direct-unit`).value;
+  document.getElementById(`${prefix}-manage`).value = document.getElementById(`${prevPrefix}-manage`).value;
+  document.getElementById(`${prefix}-manage-unit`).value = document.getElementById(`${prevPrefix}-manage-unit`).value;
+  
+  // 复制盒数
+  ['t18', 'zhi20', 'card1', 'card2', 'card3'].forEach(type => {
+    const prevVal = document.getElementById(`${prevPrefix}-${type==='t18'||type==='zhi20'?'box-':''}${type}`)?.value || 0;
+    const target = document.getElementById(`${prefix}-${type==='t18'||type==='zhi20'?'box-':''}${type}`);
+    if (target) target.value = prevVal;
+  });
+  
+  updateProgress();
+}
+
+function updateProgress() {
+  let filled = 0;
+  for (let i = 0; i < 12; i++) {
+    const data = monthlyData[i];
+    if (data && (data.own !== 25000 || data.direct > 0 || data.manage > 0)) {
+      filled++;
+    }
+  }
+  
+  const percent = (filled / 12) * 100;
+  document.getElementById('progressFill').style.width = percent + '%';
+  document.getElementById('progressText').textContent = `已填写 ${filled} / 12 个月`;
+}
+
+function doCalcMonthly() {
+  // 收集所有月份数据
+  const monthsData = [];
+  let hasData = false;
+  
+  for (let i = 0; i < 12; i++) {
+    const prefix = `m${i}`;
+    
+    // 获取自有积分（根据输入模式）
+    let ownVal;
+    const isBoxMode = document.getElementById(`${prefix}-own-tab-box`) && document.getElementById(`${prefix}-own-tab-box`).classList.contains('active');
+    if (isBoxMode) {
+      ownVal = calcOwnFromBoxes(prefix);
+      document.getElementById(`${prefix}-own`).value = ownVal;
+    } else {
+      ownVal = parseFloat(document.getElementById(`${prefix}-own`).value) || 0;
+    }
+    
+    // 获取盒数
+    const boxCounts = getBoxCounts(prefix);
+    
+    const directUnit = parseFloat(document.getElementById(`${prefix}-direct-unit`).value) || 1;
+    const manageUnit = parseFloat(document.getElementById(`${prefix}-manage-unit`).value) || 1;
+    const directVal = (parseFloat(document.getElementById(`${prefix}-direct`).value) || 0) * directUnit;
+    const manageVal = (parseFloat(document.getElementById(`${prefix}-manage`).value) || 0) * manageUnit;
+    
+    if (ownVal > 0 || directVal > 0 || manageVal > 0) {
+      hasData = true;
+    }
+    
+    monthsData.push({
+      month: i,
+      own: ownVal,
+      direct: directVal,
+      manage: manageVal,
+      boxes: boxCounts
+    });
+  }
+  
+  if (!hasData) {
+    alert('请先填写至少一个月的数据');
+    return;
+  }
+  
+  // 计算每个月的收益和年度汇总
+  let totalIncome = 0;
+  let totalRetail = 0;
+  let totalMonthly = 0;
+  let totalAnnualService = 0;
+  let totalMgmt = 0;
+  let totalSpecial = 0;
+  
+  const levelCounts = {};
+  const monthDetails = [];
+  
+  monthsData.forEach((data, idx) => {
+    let adjOwn = data.own, adjDirect = data.direct;
+    if (adjOwn < 25000) {
+      adjDirect = Math.max(adjDirect - (25000 - adjOwn), 0);
+      adjOwn = 25000;
+    }
+    
+    const [currentLevel, ratios] = getCombinedLevel(adjOwn, adjDirect, data.manage);
+    if (currentLevel !== '未达标') {
+      levelCounts[currentLevel] = (levelCounts[currentLevel] || 0) + 1;
+    }
+    
+    // 计算月度补贴
+    let mgmtMonthly = 0;
+    if (adjOwn >= 25000) {
+      mgmtMonthly = {'初级董事':0,'中级董事':0,'高级董事':1560,'资深董事':16440,'执行董事':70960,'荣誉董事':217955}[currentLevel] ?? 0;
+    }
+    
+    // 计算零售收入
+    const retail = calcRetail(data.boxes.t18, data.boxes.zhi20, data.own, data.boxes.card1, data.boxes.card2, data.boxes.card3);
+    
+    // 计算月度服务补贴
+    let monthlyTotal;
+    if (['高级董事','资深董事','执行董事','荣誉董事'].includes(currentLevel)) {
+      const ratio = DIRECT_MANAGE_RATIO[currentLevel] || 1;
+      const directBasedOnManage = data.manage / ratio;
+      const prevLevelDirectRatio = {'高级董事':0.16,'资深董事':0.18,'执行董事':0.22,'荣誉董事':0.24}[currentLevel] || ratios.direct;
+      let d1=0,d2=0;
+      if (adjDirect <= directBasedOnManage) { d1 = adjDirect * ratios.direct; }
+      else { d1 = directBasedOnManage * ratios.direct; d2 = (adjDirect-directBasedOnManage)*prevLevelDirectRatio; }
+      monthlyTotal = adjOwn*(ratios.own||0) + d1 + d2 + data.manage*ratios.manage;
+    } else {
+      monthlyTotal = adjOwn*(ratios.own||0)+adjDirect*(ratios.direct||0)+data.manage*(ratios.manage||0);
+    }
+    
+    // 计算年度服务补贴（按累计计算，这里简化处理）
+    const annualRate = {'初级董事':0.03,'中级董事':0.04,'高级董事':0.06,'资深董事':0.07,'执行董事':0.09,'荣誉董事':0.11};
+    let annualService = 0;
+    const rate = annualRate[currentLevel] || 0;
+    if (['初级董事','中级董事'].includes(currentLevel) && adjOwn >= 25000) {
+      if (idx >= 5) { // 假设6个月后开始计算
+        annualService = round2(adjDirect * rate);
+      }
+    } else if (['高级董事','资深董事','执行董事','荣誉董事'].includes(currentLevel) && adjOwn >= 25000) {
+      if (idx >= 7) { // 假设8-9个月后开始计算
+        annualService = round2(adjDirect * rate);
+      }
+    }
+
+    // 零售收入（差价收益已包含在calcRetail中）
+    totalRetail += retail.income;
+    totalMonthly += monthlyTotal;
+    totalAnnualService += annualService;
+    totalMgmt += mgmtMonthly;
+
+    monthDetails.push({
+      month: MONTHS[idx],
+      level: currentLevel,
+      own: data.own,
+      direct: data.direct,
+      manage: data.manage,
+      monthly: round2(monthlyTotal),
+      mgmt: mgmtMonthly,
+      annual: round2(annualService),
+      special: 0
+    });
+  });
+  
+  // 计算特别额外补贴
+  const special = calcSpecialExtra(levelCounts);
+  totalSpecial = special.amount;
+  totalIncome = totalRetail + totalMonthly + totalAnnualService + totalMgmt + totalSpecial;
+  
+  // 计算年度级别
+  const calcMonths = monthDetails.filter(m => m.own > 0 || m.direct > 0 || m.manage > 0).length;
+  const origOwnTotal = monthsData.reduce((sum, m) => sum + m.own, 0);
+  const annualLevel = getAnnualLevel('未达标', calcMonths, origOwnTotal, levelCounts);
+  
+  // 显示结果
+  const badge = document.getElementById('levelBadge');
+  badge.textContent = annualLevel;
+  badge.className = 'level-badge level-' + annualLevel;
+  
+  const items = [
+    {label:'零售收入（全年累计）', value: round2(totalRetail), unit:'元'},
+    {label:'月度服务补贴（全年累计）', value: round2(totalMonthly), unit:'元'},
+    {label:'年度服务补贴（全年累计）', value: round2(totalAnnualService), unit:'元'},
+    {label:'月度管理补贴（全年累计）', value: round2(totalMgmt), unit:'元'},
+    {label:'年度特别额外补贴', value: totalSpecial, unit:'元', note: special.note},
+    {label:'🏆 全年综合总收入', value: round2(totalIncome), unit:'元', total:true}
+  ];
+  
+  const grid = document.getElementById('incomeGrid');
+  grid.innerHTML = '';
+  items.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'income-item' + (item.total?' total-item':'');
+    div.innerHTML = `<div class="item-label">${item.label}</div>
+      <div class="item-value">${fmt(item.value)}<span>${item.unit||'元'}</span></div>
+      ${item.note ? `<div style="font-size:11px;color:#bbb;margin-top:3px;">📌 ${item.note}</div>` : ''}`;
+    grid.appendChild(div);
+  });
+  
+  // 显示月度明细
+  const detailSection = document.getElementById('monthlyDetailSection');
+  detailSection.style.display = 'block';
+  
+  const tbody = document.getElementById('monthDetailBody');
+  tbody.innerHTML = '';
+  monthDetails.forEach(detail => {
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td>${detail.month}</td>
+      <td><span class="level-badge level-${detail.level}">${detail.level}</span></td>
+      <td>${detail.own.toLocaleString()}</td>
+      <td>${detail.direct.toLocaleString()}</td>
+      <td>${detail.manage.toLocaleString()}</td>
+      <td>${detail.monthly.toLocaleString()}</td>
+      <td>${detail.mgmt.toLocaleString()}</td>
+      <td>${detail.annual.toLocaleString()}</td>
+      <td>${detail.special.toLocaleString()}</td>
+    `;
+    tbody.appendChild(row);
+  });
+  
+  const card = document.getElementById('resultCard');
+  card.style.display = 'block';
+  card.classList.remove('animate-in');
+  void card.offsetWidth;
+  card.classList.add('animate-in');
+  setTimeout(() => card.scrollIntoView({behavior:'smooth',block:'start'}), 50);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+function initDefault() {
+  const id1 = genId();
+  const id2 = genId();
+  const id3 = genId();
+  const id4 = genId();
+  const id5 = genId();
+  level1Directors = [
+    { id: id1, name: '董事1', ownPtsWan: REGULAR_OWN_PTS, newTargetType: 'none' },
+    { id: id2, name: '董事2', ownPtsWan: NEW_ZHI20_OWN_PTS, newTargetType: 'zhi20' },
+  ];
+  level2Directors = [
+    { id: id3, name: '董事1', ownPtsWan: REGULAR_OWN_PTS, newTargetType: 'none', parentId: id1 },
+    { id: id4, name: '董事2', ownPtsWan: NEW_ZHI20_OWN_PTS, newTargetType: 'zhi20', parentId: id1 },
+    { id: id5, name: '董事1', ownPtsWan: REGULAR_OWN_PTS, newTargetType: 'none', parentId: id2 },
+  ];
+}
+
+initDefault();
+renderTree();
+
+// 设置自有积分默认值（根据直属新董事数量计算）
+function updateOwnInputDefault() {
+  // 直属新董事的积分给直属上级（不是给我）
+  // 脂20新董事：2.6W×数量；T18新董事：2.28W×数量（分开计算不重复）
+  const newL1Zhi20Count = level1Directors.filter(d => d.newTargetType === 'zhi20').length;
+  const newL1T18Count = level1Directors.filter(d => d.newTargetType === 't18').length;
+  const newL1Count = newL1Zhi20Count + newL1T18Count;
+  let selfOwnPts;
+
+  if (newL1Count > 0) {
+    const zhi20Pts = ZHI20_PARENT_EXTRA_PTS * newL1Zhi20Count;
+    const t18Pts = T18_PARENT_EXTRA_PTS * newL1T18Count;
+    selfOwnPts = Math.max(REGULAR_OWN_PTS, zhi20Pts + t18Pts);
+  } else {
+    selfOwnPts = REGULAR_OWN_PTS;
+  }
+
+  const numericValue = Math.round(selfOwnPts * 10000); // 转换为整数，避免小数点问题
+  const ownInput = document.getElementById('c-own');
+  if (ownInput && !ownInput.dataset.userModified) {
+    ownInput.value = numericValue;
+
+    // 更新月度表单的默认值
+    for (let i = 0; i < 12; i++) {
+      const monthOwnInput = document.getElementById(`m${i}-own`);
+      if (monthOwnInput && !monthOwnInput.dataset.userModified) {
+        monthOwnInput.value = numericValue;
+      }
+    }
+  }
+}
+
+// 初始化月度表单
+initMonthlyForm();
+
+// 设置初始默认值
+updateOwnInputDefault();
+
+// 监听输入框变化，标记为用户已修改
+document.getElementById('c-own')?.addEventListener('input', function() {
+  this.dataset.userModified = 'true';
+});
+for (let i = 0; i < 12; i++) {
+  document.getElementById(`m${i}-own`)?.addEventListener('input', function() {
+    this.dataset.userModified = 'true';
+  });
+}
+
+// 计算器模式初始化
+switchCalcMode('annual');
+
+// 键盘事件
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter' && currentCalcMode==='annual') doCalcResult();
+});
+</script>
+</body>
+</html>

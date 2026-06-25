@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>瘦吧KA目标规划 · 编辑模式</title>
+  <style>
+    /* ─── 编辑工具栏 ─── */
+    .edit-toolbar {
+      position: fixed; top: 0; left: 0; right: 0;
+      height: 52px;
+      background: linear-gradient(90deg, #1a1d2e, #2d3250);
+      display: flex; align-items: center;
+      padding: 0 20px; gap: 12px;
+      z-index: 9999;
+      box-shadow: 0 3px 16px rgba(0,0,0,0.25);
+    }
+    .edit-toolbar .tb-brand {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 15px; font-weight: 800; color: #fff;
+      margin-right: 20px;
+    }
+    .edit-toolbar .tb-brand .tb-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #ff6b35;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .edit-toolbar .tb-info {
+      font-size: 12px; color: rgba(255,255,255,0.6);
+      margin-right: auto;
+    }
+    .tb-btn {
+      height: 34px; padding: 0 16px;
+      border: none; border-radius: 8px;
+      font-size: 13px; font-weight: 700;
+      cursor: pointer; transition: all 0.18s;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .tb-btn-save {
+      background: linear-gradient(90deg, #16a34a, #22c55e);
+      color: #fff; box-shadow: 0 3px 10px rgba(22,163,74,0.3);
+    }
+    .tb-btn-save:hover { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(22,163,74,0.4); }
+    .tb-btn-reset {
+      background: rgba(255,255,255,0.12); color: #fff;
+    }
+    .tb-btn-reset:hover { background: rgba(255,255,255,0.2); }
+    .tb-btn-exit {
+      background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.7);
+    }
+    .tb-btn-exit:hover { background: rgba(255,77,79,0.2); color: #ff7875; }
+    .tb-user {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 12px 5px 5px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 20px; font-size: 12px; color: rgba(255,255,255,0.8);
+    }
+    .tb-user .tb-avatar {
+      width: 24px; height: 24px; border-radius: 50%;
+      background: linear-gradient(135deg, #ff758c, #ff6b35);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px;
+    }
+
+    /* ─── 编辑模式样式 ─── */
+    .edit-mode [contenteditable="true"] {
+      outline: 2px dashed rgba(255,107,53,0.4) !important;
+      outline-offset: 2px;
+      border-radius: 4px;
+      cursor: text;
+      transition: outline-color 0.2s, background 0.2s;
+    }
+    .edit-mode [contenteditable="true"]:hover {
+      outline-color: rgba(255,107,53,0.7) !important;
+      background: rgba(255,107,53,0.05);
+    }
+    .edit-mode [contenteditable="true"]:focus {
+      outline-color: #ff6b35 !important;
+      outline-style: solid !important;
+      background: rgba(255,107,53,0.08);
+      box-shadow: 0 0 0 4px rgba(255,107,53,0.12);
+    }
+
+    /* 提示 toast */
+    .edit-toast {
+      position: fixed; bottom: 30px; left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #1f2937; color: #fff;
+      padding: 12px 24px; border-radius: 12px;
+      font-size: 14px; font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      z-index: 99999;
+      opacity: 0; transition: all 0.35s ease;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .edit-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* iframe 全屏 */
+    #editFrame {
+      position: fixed; top: 52px; left: 0; right: 0; bottom: 0;
+      width: 100%; height: calc(100vh - 52px);
+      border: none; z-index: 1;
+    }
+  </style>
+</head>
+<body>
+
+<!-- 编辑工具栏 -->
+<div class="edit-toolbar">
+  <div class="tb-brand">
+    <div class="tb-dot"></div>
+    <span>编辑模式</span>
+  </div>
+  <div class="tb-info">点击页面上的文字即可直接编辑</div>
+  <div class="tb-user">
+    <div class="tb-avatar" id="tbAvatar">✏️</div>
+    <span id="tbUserName">编辑员</span>
+  </div>
+  <button class="tb-btn tb-btn-save" onclick="saveChanges()">💾 保存修改</button>
+  <button class="tb-btn tb-btn-reset" onclick="resetChanges()">↩️ 重置</button>
+  <button class="tb-btn tb-btn-exit" onclick="exitEdit()">✕ 退出编辑</button>
+</div>
+
+<!-- Toast -->
+<div class="edit-toast" id="editToast"></div>
+
+<!-- iframe 加载主页内容 -->
+<iframe id="editFrame" src="index.html"></iframe>
+
+<script>
+  // ─── 路由守卫：只有 admin 角色可访问编辑模式 ───
+  (function authGuard() {
+    const userStr = localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user');
+    if (!userStr) { window.location.href = 'login.html'; return; }
+    try {
+      const user = JSON.parse(userStr);
+      if (user.role !== 'admin') {
+        // 非 admin 角色重定向
+        window.location.href = 'index.html';
+        return;
+      }
+      document.getElementById('tbAvatar').textContent = user.avatar || '👑';
+      document.getElementById('tbUserName').textContent = user.name || '管理员';
+    } catch(e) { window.location.href = 'login.html'; }
+  })();
+
+  const editFrame = document.getElementById('editFrame');
+  const STORAGE_KEY = 'shouba_edit_data';
+
+  let toastTimer;
+  function showToast(msg, icon = '✅') {
+    const el = document.getElementById('editToast');
+    el.textContent = icon + ' ' + msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+  }
+
+  // iframe 加载完成后注入编辑功能
+  editFrame.addEventListener('load', function() {
+    try {
+      const doc = editFrame.contentDocument || editFrame.contentWindow.document;
+
+      // 隐藏原有的管理入口按钮
+      const adminBtn = doc.querySelector('.admin-entry-btn');
+      if (adminBtn) adminBtn.style.display = 'none';
+
+      // 给 body 添加 edit-mode class
+      doc.body.classList.add('edit-mode');
+
+      // 恢复之前保存的编辑内容
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const editData = JSON.parse(saved);
+        editData.forEach(item => {
+          const el = doc.querySelector(item.selector);
+          if (el) el.innerHTML = item.html;
+        });
+      }
+
+      // 为所有可编辑文字元素添加 contenteditable
+      const editableSelectors = 'h1, h2, h3, h4, h5, h6, p, span, a, li, td, th, label, .heading, .description, .card-title, .stat-label, .stat-value, .nav-label, .tab-label, .btn-text, .mode-btn, .main-tab, .section-title, .month-name, .team-mode-btn';
+      const elements = doc.querySelectorAll(editableSelectors);
+      elements.forEach(el => {
+        el.setAttribute('contenteditable', 'true');
+        el.addEventListener('click', function(e) {
+          e.stopPropagation();
+        });
+      });
+
+      // 禁用所有 onclick 和功能按钮的默认行为（防止误操作）
+      const funcBtns = doc.querySelectorAll('button[onclick], a[onclick]');
+      funcBtns.forEach(btn => {
+        // 保留按钮外观但禁止功能触发，避免编辑时误触
+        const origOnclick = btn.getAttribute('onclick');
+        btn.setAttribute('data-orig-onclick', origOnclick || '');
+        // 不完全移除，而是在编辑模式下提示
+      });
+
+      showToast('编辑模式已开启，点击文字即可修改', '✏️');
+    } catch(e) {
+      console.error('注入编辑功能失败:', e);
+      showToast('编辑模式加载失败，请刷新重试', '❌');
+    }
+  });
+
+  // ─── 保存修改 ───
+  function saveChanges() {
+    try {
+      const doc = editFrame.contentDocument || editFrame.contentWindow.document;
+      const editableSelectors = 'h1, h2, h3, h4, h5, h6, p, span, a, li, td, th, label, .heading, .description, .card-title, .stat-label, .stat-value';
+      const elements = doc.querySelectorAll(editableSelectors);
+      const editData = [];
+
+      elements.forEach(el => {
+        // 生成唯一选择器
+        const selector = getUniqueSelector(el, doc);
+        if (selector) {
+          editData.push({
+            selector: selector,
+            html: el.innerHTML
+          });
+        }
+      });
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(editData));
+      showToast('修改已保存！', '💾');
+    } catch(e) {
+      showToast('保存失败: ' + e.message, '❌');
+    }
+  }
+
+  // ─── 重置所有修改 ───
+  function resetChanges() {
+    localStorage.removeItem(STORAGE_KEY);
+    // 重新加载 iframe
+    editFrame.src = '/index.html';
+    showToast('已重置为原始内容', '↩️');
+  }
+
+  // ─── 退出编辑 ───
+  function exitEdit() {
+    window.location.href = 'index.html';
+  }
+
+  // ─── 生成唯一 CSS 选择器 ───
+  function getUniqueSelector(el, doc) {
+    if (el.id) return '#' + CSS.escape(el.id);
+    const path = [];
+    let current = el;
+    while (current && current !== doc.body) {
+      let selector = current.tagName.toLowerCase();
+      if (current.id) {
+        selector = '#' + CSS.escape(current.id);
+        path.unshift(selector);
+        break;
+      }
+      if (current.className && typeof current.className === 'string') {
+        const classes = current.className.trim().split(/\s+/).filter(c => c && c !== 'edit-mode').slice(0, 2);
+        if (classes.length) selector += '.' + classes.map(c => CSS.escape(c)).join('.');
+      }
+      const parent = current.parentElement;
+      if (parent) {
+        const siblings = Array.from(parent.children).filter(c => c.tagName === current.tagName);
+        if (siblings.length > 1) {
+          const index = siblings.indexOf(current) + 1;
+          selector += ':nth-of-type(' + index + ')';
+        }
+      }
+      path.unshift(selector);
+      current = current.parentElement;
+      if (path.length > 4) break; // 限制深度
+    }
+    return (path.length ? path.join(' > ') : null);
+  }
+</script>
+</body>
+</html>

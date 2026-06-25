@@ -1,0 +1,11 @@
+[project]
+entrypoint = "index.html"
+requires = ["nodejs-24"]
+
+[dev]
+build = ["bash", "-c", "killall -9 python 2>/dev/null; echo 'Python processes killed'"]
+run = ["bash", "start-server.sh"]
+
+[deploy]
+build = ["bash", "-c", "killall -9 python 2>/dev/null; echo 'Python processes killed'"]
+run = ["bash", "start-server.sh"]

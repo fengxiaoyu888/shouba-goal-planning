@@ -1,0 +1,2180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>瘦吧KA目标规划 · 后台管理</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --sidebar-w: 240px;
+      --sidebar-collapsed-w: 64px;
+      --header-h: 60px;
+      --brand: #ff6b35;
+      --brand2: #ff758c;
+      --bg: #f4f6fb;
+      --sidebar-bg: #1a1d2e;
+      --sidebar-text: rgba(255,255,255,0.72);
+      --sidebar-active: #ff6b35;
+      --header-bg: #fff;
+      --card-bg: #fff;
+      --text: #1f2937;
+      --text-sub: #6b7280;
+      --border: #e8edf3;
+      --shadow: 0 2px 16px rgba(0,0,0,0.07);
+      --radius: 16px;
+      --transition: 0.25s cubic-bezier(.4,0,.2,1);
+    }
+
+    body {
+      font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ═══════════════════════════════
+       侧边栏
+    ═══════════════════════════════ */
+    .sidebar {
+      position: fixed; top: 0; left: 0;
+      width: var(--sidebar-w);
+      height: 100vh;
+      background: var(--sidebar-bg);
+      display: flex; flex-direction: column;
+      z-index: 100;
+      transition: width var(--transition), transform var(--transition);
+      overflow: hidden;
+    }
+    .sidebar.collapsed { width: var(--sidebar-collapsed-w); }
+
+    .sidebar-brand {
+      display: flex; align-items: center; gap: 12px;
+      padding: 0 18px;
+      height: var(--header-h);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      flex-shrink: 0;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .brand-icon { font-size: 28px; flex-shrink: 0; }
+    .brand-name {
+      font-size: 16px; font-weight: 800; color: #fff;
+      white-space: nowrap; overflow: hidden;
+      transition: opacity var(--transition), width var(--transition);
+    }
+    .sidebar.collapsed .brand-name { opacity: 0; width: 0; }
+
+    .sidebar-nav { flex: 1; padding: 12px 0; overflow-y: auto; overflow-x: hidden; }
+    .nav-group-title {
+      font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.3);
+      letter-spacing: 1.5px; text-transform: uppercase;
+      padding: 12px 20px 4px;
+      white-space: nowrap; overflow: hidden;
+      transition: opacity var(--transition);
+    }
+    .sidebar.collapsed .nav-group-title { opacity: 0; }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 14px;
+      padding: 0 18px;
+      height: 46px; cursor: pointer;
+      color: var(--sidebar-text);
+      transition: all 0.18s;
+      text-decoration: none;
+      white-space: nowrap;
+      position: relative;
+      margin: 1px 8px;
+      border-radius: 10px;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.07); color: #fff; }
+    .nav-item.active {
+      background: linear-gradient(90deg, rgba(255,107,53,0.25), rgba(255,107,53,0.1));
+      color: #fff;
+    }
+    .nav-item.active::before {
+      content: '';
+      position: absolute; left: -8px; top: 50%;
+      transform: translateY(-50%);
+      width: 3px; height: 20px;
+      background: var(--brand);
+      border-radius: 0 3px 3px 0;
+    }
+    .nav-icon { font-size: 18px; flex-shrink: 0; width: 24px; text-align: center; }
+    .nav-label {
+      font-size: 14px; font-weight: 500;
+      overflow: hidden; transition: opacity var(--transition), width var(--transition);
+    }
+    .sidebar.collapsed .nav-label { opacity: 0; width: 0; }
+    .nav-badge {
+      margin-left: auto; min-width: 20px; height: 20px;
+      background: var(--brand); color: #fff;
+      font-size: 11px; font-weight: 700;
+      border-radius: 10px; padding: 0 6px;
+      display: flex; align-items: center; justify-content: center;
+      transition: opacity var(--transition);
+    }
+    .sidebar.collapsed .nav-badge { opacity: 0; }
+
+    .sidebar-footer { padding: 12px 8px; border-top: 1px solid rgba(255,255,255,0.06); flex-shrink: 0; }
+    .nav-item.logout:hover { background: rgba(255,77,79,0.15); color: #ff7875; }
+
+    /* ═══════════════════════════════
+       主区域
+    ═══════════════════════════════ */
+    .main-area {
+      margin-left: var(--sidebar-w);
+      min-height: 100vh;
+      display: flex; flex-direction: column;
+      transition: margin-left var(--transition);
+    }
+    .main-area.collapsed { margin-left: var(--sidebar-collapsed-w); }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 90;
+      height: var(--header-h);
+      background: var(--header-bg);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 24px;
+      gap: 14px;
+      box-shadow: 0 1px 8px rgba(0,0,0,0.05);
+    }
+    .topbar-toggle {
+      width: 36px; height: 36px; border: none; background: none;
+      border-radius: 8px; cursor: pointer; color: #666;
+      font-size: 18px; display: flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+    }
+    .topbar-toggle:hover { background: #f3f4f6; color: var(--brand); }
+
+    .breadcrumb {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 14px; color: var(--text-sub);
+    }
+    .breadcrumb .current { color: var(--text); font-weight: 600; }
+    .breadcrumb .sep { color: #d1d5db; }
+
+    .topbar-search {
+      flex: 1; max-width: 260px;
+      position: relative;
+    }
+    .topbar-search input {
+      width: 100%; height: 34px;
+      border: 1.5px solid var(--border); border-radius: 20px;
+      padding: 0 14px 0 34px;
+      font-size: 13px; color: var(--text);
+      background: #f9fafb; outline: none;
+      transition: all 0.2s;
+    }
+    .topbar-search input:focus {
+      border-color: var(--brand2); background: #fff;
+      box-shadow: 0 0 0 3px rgba(255,117,140,0.1);
+    }
+    .topbar-search-icon {
+      position: absolute; left: 10px; top: 50%;
+      transform: translateY(-50%);
+      font-size: 14px; color: #aaa; pointer-events: none;
+    }
+
+    .topbar-right {
+      margin-left: auto;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .topbar-icon-btn {
+      width: 36px; height: 36px;
+      border: none; background: none;
+      border-radius: 8px; cursor: pointer;
+      font-size: 18px; color: #666;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; transition: all 0.15s;
+    }
+    .topbar-icon-btn:hover { background: #f3f4f6; color: var(--brand); }
+    .notif-dot {
+      position: absolute; top: 6px; right: 6px;
+      width: 8px; height: 8px;
+      background: #ff4d4f; border-radius: 50%;
+      border: 2px solid #fff;
+    }
+
+    .user-pill {
+      display: flex; align-items: center; gap: 9px;
+      padding: 5px 12px 5px 6px;
+      border-radius: 24px;
+      background: #f9fafb; border: 1px solid var(--border);
+      cursor: pointer; transition: all 0.15s;
+    }
+    .user-pill:hover { background: #f3f4f6; border-color: #d1d5db; }
+    .user-avatar {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #ff758c, #ff6b35);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; flex-shrink: 0;
+    }
+    .user-info-text { display: flex; flex-direction: column; }
+    .user-name { font-size: 13px; font-weight: 700; color: var(--text); line-height: 1.2; }
+    .user-role { font-size: 11px; color: var(--text-sub); }
+
+    .content {
+      flex: 1; padding: 24px;
+      overflow-y: auto;
+    }
+
+    .page-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 22px; flex-wrap: wrap; gap: 10px;
+    }
+    .page-title { font-size: 22px; font-weight: 800; color: var(--text); }
+    .page-date { font-size: 13px; color: var(--text-sub); }
+
+    /* ─── 欢迎横幅 ─── */
+    .welcome-banner {
+      background: linear-gradient(135deg, #ff758c 0%, #ff6b35 50%, #ffa552 100%);
+      border-radius: var(--radius);
+      padding: 28px 32px;
+      margin-bottom: 22px;
+      color: #fff;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; overflow: hidden; position: relative;
+    }
+    .welcome-banner::after {
+      content: '🔥';
+      position: absolute; right: 24px; bottom: -10px;
+      font-size: 90px; opacity: 0.15;
+      pointer-events: none;
+    }
+    .welcome-text h2 { font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+    .welcome-text p { font-size: 14px; opacity: 0.85; line-height: 1.6; }
+    .welcome-time-info {
+      text-align: right; flex-shrink: 0;
+    }
+    .welcome-time-info .time-big {
+      font-size: 32px; font-weight: 800; line-height: 1;
+    }
+    .welcome-time-info .time-sub {
+      font-size: 13px; opacity: 0.8; margin-top: 4px;
+    }
+
+    /* ─── 统计卡片 ─── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 1100px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px)  { .stats-grid { grid-template-columns: 1fr; } }
+
+    .stat-card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 6px;
+      position: relative; overflow: hidden;
+      border: 1px solid var(--border);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .stat-card:hover { transform: translateY(-3px); box-shadow: 0 8px 28px rgba(0,0,0,0.1); }
+    .stat-card-icon {
+      position: absolute; right: 18px; top: 16px;
+      opacity: 0.12; font-size: 44px;
+    }
+    .stat-label { font-size: 13px; color: var(--text-sub); font-weight: 500; }
+    .stat-value { font-size: 28px; font-weight: 800; }
+    .stat-card.orange .stat-value { color: #ff6b35; }
+    .stat-card.pink   .stat-value { color: #ff758c; }
+    .stat-card.purple .stat-value { color: #7c3aed; }
+    .stat-card.green  .stat-value { color: #16a34a; }
+    .stat-change {
+      font-size: 12px; display: flex; align-items: center; gap: 3px; margin-top: 2px;
+    }
+    .stat-change.up   { color: #16a34a; }
+    .stat-change.down { color: #ff4d4f; }
+
+    /* 迷你图 */
+    .stat-sparkline {
+      height: 36px; margin-top: 8px;
+    }
+    .stat-sparkline svg { width: 100%; height: 36px; }
+
+    /* ─── 两列布局 ─── */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 22px; }
+    @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+
+    /* ─── 通用卡片 ─── */
+    .panel {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .panel-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .panel-title {
+      font-size: 15px; font-weight: 700; color: var(--text);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .panel-title::before {
+      content: ''; width: 3px; height: 16px;
+      background: linear-gradient(180deg, #ff758c, #ff6b35);
+      border-radius: 2px; flex-shrink: 0;
+    }
+    .panel-action {
+      font-size: 12px; color: var(--brand);
+      cursor: pointer; font-weight: 500;
+    }
+    .panel-action:hover { text-decoration: underline; }
+    .panel-body { padding: 16px 20px; }
+
+    /* 快捷入口 */
+    .quick-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+    }
+    @media (max-width: 600px) { .quick-grid { grid-template-columns: repeat(2, 1fr); } }
+    .quick-item {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 14px 8px;
+      border-radius: 12px; cursor: pointer;
+      transition: all 0.18s; text-align: center;
+    }
+    .quick-item:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+    .quick-item .q-icon { font-size: 26px; }
+    .quick-item .q-label { font-size: 12px; font-weight: 600; color: var(--text-sub); }
+    .quick-item.orange { background: #fff4f0; }
+    .quick-item.pink   { background: #fff0f5; }
+    .quick-item.purple { background: #f5f0ff; }
+    .quick-item.blue   { background: #eff6ff; }
+    .quick-item.green  { background: #f0fdf4; }
+    .quick-item.yellow { background: #fffbeb; }
+    .quick-item.cyan   { background: #ecfeff; }
+    .quick-item.red    { background: #fff1f0; }
+
+    /* 动态列表 */
+    .activity-list { display: flex; flex-direction: column; gap: 0; }
+    .activity-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid #f3f4f6;
+    }
+    .activity-item:last-child { border-bottom: none; }
+    .activity-dot {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+    }
+    .dot-orange { background: #ff6b35; }
+    .dot-pink   { background: #ff758c; }
+    .dot-green  { background: #16a34a; }
+    .dot-purple { background: #7c3aed; }
+    .dot-blue   { background: #2563eb; }
+    .activity-text { flex: 1; font-size: 13px; color: var(--text); line-height: 1.5; }
+    .activity-time { font-size: 11px; color: #aaa; white-space: nowrap; }
+
+    /* 页面切换 */
+    .page-section { display: none; }
+    .page-section.active { display: block; }
+
+    /* ─── 工具栏 ─── */
+    .toolbar {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .toolbar-search {
+      position: relative; flex: 1; min-width: 200px;
+    }
+    .toolbar-search input {
+      width: 100%; height: 36px;
+      border: 1.5px solid var(--border); border-radius: 10px;
+      padding: 0 12px 0 34px; font-size: 13px; color: var(--text);
+      background: #fff; outline: none; transition: all 0.2s;
+    }
+    .toolbar-search input:focus {
+      border-color: var(--brand2);
+      box-shadow: 0 0 0 3px rgba(255,117,140,0.1);
+    }
+    .toolbar-search-icon {
+      position: absolute; left: 10px; top: 50%;
+      transform: translateY(-50%); font-size: 13px; color: #aaa;
+    }
+    .toolbar-select {
+      height: 36px; border: 1.5px solid var(--border); border-radius: 10px;
+      padding: 0 10px; font-size: 13px; color: var(--text);
+      background: #fff; outline: none; cursor: pointer; transition: all 0.2s;
+    }
+    .toolbar-select:focus { border-color: var(--brand2); }
+
+    /* 用户表格 */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 560px; }
+    thead th {
+      text-align: left; font-size: 12px; font-weight: 700;
+      color: var(--text-sub); text-transform: uppercase; letter-spacing: 0.5px;
+      padding: 10px 14px; background: #f9fafb;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody tr { transition: background 0.12s; }
+    tbody tr:hover { background: #fafbfc; }
+    tbody td {
+      padding: 12px 14px; font-size: 13px; color: var(--text);
+      border-bottom: 1px solid #f3f4f6;
+    }
+    .tag {
+      display: inline-block; padding: 2px 10px;
+      border-radius: 20px; font-size: 11px; font-weight: 700;
+    }
+    .tag-admin  { background: #fff4f0; color: #ff6b35; }
+    .tag-editor { background: #eff6ff; color: #2563eb; }
+    .tag-viewer { background: #f5f0ff; color: #7c3aed; }
+    .tag-active   { background: #f0fdf4; color: #16a34a; }
+    .tag-inactive { background: #f9fafb; color: #9ca3af; }
+
+    /* 用户头像 */
+    .user-avatar-cell {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .user-avatar-icon {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: linear-gradient(135deg, #ff758c22, #ff6b3522);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    .user-cell-info {}
+    .user-cell-name { font-size: 13px; font-weight: 700; }
+    .user-cell-account { font-size: 11px; color: var(--text-sub); }
+
+    /* 分页 */
+    .pagination {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 20px; border-top: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .pagination-info { color: var(--text-sub); }
+    .pagination-btns { display: flex; gap: 6px; }
+    .page-btn {
+      width: 32px; height: 32px; border: 1.5px solid var(--border);
+      border-radius: 8px; background: #fff; cursor: pointer;
+      font-size: 13px; font-weight: 600; color: var(--text);
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+    }
+    .page-btn:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
+    .page-btn.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* 系统设置 */
+    .settings-section { margin-bottom: 24px; }
+    .settings-section h3 { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .setting-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid #f3f4f6;
+    }
+    .setting-row:last-child { border-bottom: none; }
+    .setting-info .setting-name { font-size: 14px; font-weight: 600; color: var(--text); }
+    .setting-info .setting-desc { font-size: 12px; color: var(--text-sub); margin-top: 2px; }
+    .switch { position: relative; width: 42px; height: 24px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch-slider {
+      position: absolute; cursor: pointer; inset: 0;
+      background: #d1d5db; border-radius: 24px;
+      transition: 0.25s;
+    }
+    .switch-slider::before {
+      content: ''; position: absolute;
+      width: 18px; height: 18px; left: 3px; bottom: 3px;
+      background: #fff; border-radius: 50%;
+      transition: 0.25s; box-shadow: 0 1px 4px rgba(0,0,0,0.18);
+    }
+    .switch input:checked + .switch-slider { background: #ff6b35; }
+    .switch input:checked + .switch-slider::before { transform: translateX(18px); }
+
+    /* 空状态 */
+    .empty-state {
+      text-align: center; padding: 48px 24px; color: var(--text-sub);
+    }
+    .empty-state .empty-icon { font-size: 48px; margin-bottom: 12px; }
+    .empty-state p { font-size: 14px; }
+
+    /* ─── 移动端 ─── */
+    .sidebar-mask {
+      display: none;
+      position: fixed; inset: 0; z-index: 99;
+      background: rgba(0,0,0,0.4);
+    }
+    @media (max-width: 768px) {
+      .sidebar {
+        transform: translateX(-100%);
+        width: var(--sidebar-w) !important;
+      }
+      .sidebar.mobile-open { transform: translateX(0); }
+      .sidebar-mask.show { display: block; }
+      .main-area, .main-area.collapsed { margin-left: 0; }
+      .content { padding: 16px; }
+      .welcome-banner { padding: 20px; flex-direction: column; }
+      .welcome-banner::after { display: none; }
+      .topbar { padding: 0 16px; }
+      .user-info-text { display: none; }
+      .welcome-time-info { display: none; }
+      .topbar-search { display: none; }
+    }
+
+    /* ─── 数据报表增强 ─── */
+    .report-chart-bar {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 10px;
+    }
+    .report-chart-bar-label { width: 80px; font-size: 12px; color: var(--text-sub); text-align: right; flex-shrink: 0; }
+    .report-chart-bar-track { flex: 1; height: 10px; background: #f3f4f6; border-radius: 5px; overflow: hidden; }
+    .report-chart-bar-fill { height: 100%; border-radius: 5px; transition: width 0.6s ease; }
+    .report-chart-bar-val { font-size: 12px; font-weight: 700; width: 40px; }
+
+    /* ─── 通知面板 ─── */
+    .notif-panel {
+      position: fixed; top: 68px; right: 16px; z-index: 500;
+      width: 320px; background: #fff;
+      border-radius: 16px; box-shadow: 0 16px 48px rgba(0,0,0,0.15);
+      border: 1px solid var(--border);
+      display: none; overflow: hidden;
+      animation: dropIn 0.2s ease;
+    }
+    .notif-panel.show { display: block; }
+    @keyframes dropIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .notif-panel-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; border-bottom: 1px solid var(--border);
+    }
+    .notif-panel-title { font-size: 14px; font-weight: 700; }
+    .notif-panel-clear { font-size: 12px; color: var(--brand); cursor: pointer; }
+    .notif-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 12px 16px; border-bottom: 1px solid #f9fafb;
+      transition: background 0.15s;
+    }
+    .notif-item:hover { background: #fafbfc; }
+    .notif-item:last-child { border-bottom: none; }
+    .notif-dot-big {
+      width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; margin-top: 3px;
+    }
+    .notif-info {}
+    .notif-title { font-size: 13px; font-weight: 600; }
+    .notif-desc { font-size: 12px; color: var(--text-sub); margin-top: 2px; }
+    .notif-time { font-size: 11px; color: #ccc; margin-top: 3px; }
+
+    /* 进度圆环 */
+    .donut-ring {
+      display: flex; align-items: center; gap: 16px;
+    }
+    .donut-ring svg { flex-shrink: 0; }
+    .donut-ring-legend { display: flex; flex-direction: column; gap: 8px; }
+    .donut-legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+    .donut-legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .donut-legend-label { color: var(--text-sub); }
+    .donut-legend-val { font-weight: 700; color: var(--text); }
+  </style>
+</head>
+<body>
+
+<div class="sidebar-mask" id="sidebarMask" onclick="closeMobileSidebar()"></div>
+
+<!-- ═══ 侧边栏 ═══ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand" onclick="switchPage('dashboard', document.querySelector('.sidebar-nav .nav-item'))" title="返回首页">
+    <span class="brand-icon">🔥</span>
+    <span class="brand-name">管理后台</span>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-group-title">主要功能</div>
+    <a class="nav-item active" onclick="switchPage('dashboard', this)" href="javascript:void(0)">
+      <span class="nav-icon">📊</span>
+      <span class="nav-label">仪表盘</span>
+    </a>
+    <a class="nav-item" onclick="switchPage('users', this)" href="javascript:void(0)">
+      <span class="nav-icon">👥</span>
+      <span class="nav-label">用户管理</span>
+      <span class="nav-badge" id="userCountBadge">0</span>
+    </a>
+    <a class="nav-item" onclick="switchPage('goals', this)" href="javascript:void(0)">
+      <span class="nav-icon">🎯</span>
+      <span class="nav-label">目标规划</span>
+    </a>
+    <a class="nav-item" onclick="switchPage('reports', this)" href="javascript:void(0)">
+      <span class="nav-icon">📈</span>
+      <span class="nav-label">数据报表</span>
+    </a>
+
+    <div class="nav-group-title" style="margin-top:8px;">系统</div>
+    <a class="nav-item" onclick="switchPage('settings', this)" href="javascript:void(0)">
+      <span class="nav-icon">⚙️</span>
+      <span class="nav-label">系统设置</span>
+    </a>
+    <a class="nav-item" onclick="window.location.href='index.html'" href="javascript:void(0)">
+      <span class="nav-icon">🚀</span>
+      <span class="nav-label">进入应用</span>
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <a class="nav-item logout" onclick="doLogout()" href="javascript:void(0)">
+      <span class="nav-icon">🚪</span>
+      <span class="nav-label">退出登录</span>
+    </a>
+  </div>
+</aside>
+
+<!-- ═══ 主区域 ═══ -->
+<div class="main-area" id="mainArea">
+
+  <!-- 顶部栏 -->
+  <header class="topbar">
+    <button class="topbar-toggle" onclick="toggleSidebar()" title="收起/展开">☰</button>
+    <div class="breadcrumb">
+      <span>管理后台</span>
+      <span class="sep">/</span>
+      <span class="current" id="breadcrumbCurrent">仪表盘</span>
+    </div>
+    <div class="topbar-search">
+      <span class="topbar-search-icon">🔍</span>
+      <input type="text" placeholder="搜索用户、功能..." id="topbarSearchInput" oninput="handleTopbarSearch(this.value)" />
+    </div>
+    <div class="topbar-right">
+      <button class="topbar-icon-btn" title="消息通知" onclick="toggleNotifPanel(event)" id="notifBtn">
+        🔔
+        <span class="notif-dot" id="notifDot"></span>
+      </button>
+      <button class="topbar-icon-btn" title="刷新数据" onclick="refreshCurrentPage()">🔄</button>
+      <div class="user-pill" id="userPill">
+        <div class="user-avatar" id="userAvatar">👑</div>
+        <div class="user-info-text">
+          <span class="user-name" id="topbarUsername">管理员</span>
+          <span class="user-role" id="topbarRole">admin</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 通知面板 -->
+  <div class="notif-panel" id="notifPanel">
+    <div class="notif-panel-header">
+      <div class="notif-panel-title">通知中心</div>
+      <span class="notif-panel-clear" onclick="clearNotifs()">全部已读</span>
+    </div>
+    <div id="notifList">
+      <div style="text-align:center;padding:24px;color:#aaa;font-size:13px;">暂无新通知</div>
+    </div>
+  </div>
+
+  <!-- 内容区 -->
+  <main class="content">
+
+    <!-- ─── 仪表盘 ─── -->
+    <div class="page-section active" id="page-dashboard">
+      <div class="page-header">
+        <div class="page-title">仪表盘 📊</div>
+        <div class="page-date" id="pageDate"></div>
+      </div>
+
+      <div class="welcome-banner">
+        <div class="welcome-text">
+          <h2 id="welcomeGreeting">你好，管理员 👋</h2>
+          <p>今天是美好的一天！瘦吧 KA 目标规划系统运行正常。<br>共有 <strong id="bannerUserCount">0</strong> 位用户在使用平台。</p>
+        </div>
+        <div class="welcome-time-info">
+          <div class="time-big" id="liveClock">--:--</div>
+          <div class="time-sub" id="liveDate">加载中...</div>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card orange">
+          <span class="stat-card-icon">👥</span>
+          <div class="stat-label">总用户数</div>
+          <div class="stat-value" id="statTotalUsers">0</div>
+          <div class="stat-change" id="statUsersChange">—</div>
+          <div class="stat-sparkline" id="sparkUsers"></div>
+        </div>
+        <div class="stat-card pink">
+          <span class="stat-card-icon">🎯</span>
+          <div class="stat-label">活跃目标数</div>
+          <div class="stat-value" id="statActiveGoals">0</div>
+          <div class="stat-change" id="statGoalsChange">—</div>
+          <div class="stat-sparkline" id="sparkGoals"></div>
+        </div>
+        <div class="stat-card purple">
+          <span class="stat-card-icon">💬</span>
+          <div class="stat-label">AI 对话次数</div>
+          <div class="stat-value" id="statChatCount">0</div>
+          <div class="stat-change" id="statChatChange">—</div>
+          <div class="stat-sparkline" id="sparkChat"></div>
+        </div>
+        <div class="stat-card green">
+          <span class="stat-card-icon">✅</span>
+          <div class="stat-label">目标完成率</div>
+          <div class="stat-value" id="statGoalRate">0%</div>
+          <div class="stat-change" id="statRateChange">—</div>
+          <div class="stat-sparkline" id="sparkRate"></div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">快捷入口</div>
+          </div>
+          <div class="panel-body">
+            <div class="quick-grid">
+              <div class="quick-item orange" onclick="switchPage('users', document.querySelector('[onclick*=users]'))">
+                <span class="q-icon">👥</span>
+                <span class="q-label">用户管理</span>
+              </div>
+              <div class="quick-item pink" onclick="switchPage('goals', document.querySelector('[onclick*=goals]'))">
+                <span class="q-icon">🎯</span>
+                <span class="q-label">目标规划</span>
+              </div>
+              <div class="quick-item purple" onclick="switchPage('reports', document.querySelector('[onclick*=reports]'))">
+                <span class="q-icon">📈</span>
+                <span class="q-label">数据报表</span>
+              </div>
+              <div class="quick-item blue" onclick="window.location.href='index.html'">
+                <span class="q-icon">🤖</span>
+                <span class="q-label">AI 顾问</span>
+              </div>
+              <div class="quick-item green" onclick="exportData()">
+                <span class="q-icon">📤</span>
+                <span class="q-label">数据导出</span>
+              </div>
+              <div class="quick-item yellow" onclick="openAnnouncement()">
+                <span class="q-icon">📣</span>
+                <span class="q-label">发布公告</span>
+              </div>
+              <div class="quick-item cyan" onclick="switchPage('settings', document.querySelector('[onclick*=settings]'))">
+                <span class="q-icon">⚙️</span>
+                <span class="q-label">系统设置</span>
+              </div>
+              <div class="quick-item red" onclick="doLogout()">
+                <span class="q-icon">🚪</span>
+                <span class="q-label">退出登录</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">最近动态</div>
+            <span class="panel-action" onclick="refreshDashboard()">刷新</span>
+          </div>
+          <div class="panel-body">
+            <div class="activity-list" id="activityList">
+              <div style="text-align:center;padding:24px;color:#aaa;">暂无动态数据</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 系统状态 -->
+      <div class="panel" style="margin-bottom:22px;">
+        <div class="panel-header">
+          <div class="panel-title">系统状态</div>
+          <span class="panel-action" id="statusRefreshBtn" onclick="refreshSystemStatus()">刷新</span>
+        </div>
+        <div class="panel-body">
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;" id="systemStatus">
+            <div style="text-align:center;padding:16px;background:#f9fafb;border-radius:12px;">
+              <div style="font-size:24px;margin-bottom:6px;">🟢</div>
+              <div style="font-size:13px;font-weight:700;">系统运行</div>
+              <div style="font-size:11px;color:#16a34a;margin-top:2px;">正常</div>
+            </div>
+            <div style="text-align:center;padding:16px;background:#f9fafb;border-radius:12px;">
+              <div style="font-size:24px;margin-bottom:6px;">🤖</div>
+              <div style="font-size:13px;font-weight:700;">AI 服务</div>
+              <div style="font-size:11px;color:#16a34a;margin-top:2px;">在线</div>
+            </div>
+            <div style="text-align:center;padding:16px;background:#f9fafb;border-radius:12px;">
+              <div style="font-size:24px;margin-bottom:6px;">💾</div>
+              <div style="font-size:13px;font-weight:700;">数据存储</div>
+              <div style="font-size:11px;color:#16a34a;margin-top:2px;" id="storageInfo">本地存储</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── 用户管理 ─── -->
+    <div class="page-section" id="page-users">
+      <div class="page-header">
+        <div class="page-title">用户管理 👥</div>
+        <button class="btn-add" onclick="openUserModal()">＋ 新增用户</button>
+      </div>
+
+      <!-- 工具栏 -->
+      <div class="toolbar">
+        <div class="toolbar-search">
+          <span class="toolbar-search-icon">🔍</span>
+          <input type="text" placeholder="搜索账号、姓名..." id="userSearchInput" oninput="filterUserTable()" />
+        </div>
+        <select class="toolbar-select" id="userRoleFilter" onchange="filterUserTable()">
+          <option value="">全部角色</option>
+          <option value="admin">管理员</option>
+          <option value="viewer">访客</option>
+        </select>
+        <select class="toolbar-select" id="userStatusFilter" onchange="filterUserTable()">
+          <option value="">全部状态</option>
+          <option value="active">正常</option>
+          <option value="inactive">禁用</option>
+        </select>
+        <button class="btn-add" onclick="refreshUserPage()" style="background:#7c3aed;min-width:80px;">🔄 刷新</button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">账号列表</div>
+          <span class="panel-action" id="userCountLabel">共 0 条记录</span>
+        </div>
+        <div class="panel-body" style="padding:0">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>用户</th>
+                  <th>账号</th>
+                  <th>密码</th>
+                  <th>角色</th>
+                  <th>状态</th>
+                  <th>最后登录</th>
+                  <th>目标次数</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="userTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="pagination" id="userPagination">
+          <div class="pagination-info" id="paginationInfo"></div>
+          <div class="pagination-btns" id="paginationBtns"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── 目标规划 ─── -->
+    <div class="page-section" id="page-goals">
+      <div class="page-header">
+        <div class="page-title">目标规划 🎯</div>
+      </div>
+      <div class="two-col">
+        <div class="panel" style="cursor:pointer;" onclick="window.location.href='index.html'">
+          <div class="panel-body" style="padding:28px 24px;text-align:center;">
+            <div style="font-size:48px;margin-bottom:12px;">🤖</div>
+            <div style="font-size:16px;font-weight:800;color:#1f2937;margin-bottom:6px;">AI 智能顾问</div>
+            <div style="font-size:13px;color:#888;line-height:1.6;">打开前端应用，使用 AI 顾问进行目标规划、团队架构搭建和收益计算</div>
+            <div style="margin-top:16px;display:inline-block;padding:8px 20px;background:linear-gradient(90deg,#ff758c,#ff6b35);color:#fff;border-radius:10px;font-size:13px;font-weight:700;">打开应用</div>
+          </div>
+        </div>
+        <div class="panel" style="cursor:pointer;" onclick="window.open('/edit.html','_blank')">
+          <div class="panel-body" style="padding:28px 24px;text-align:center;">
+            <div style="font-size:48px;margin-bottom:12px;">✏️</div>
+            <div style="font-size:16px;font-weight:800;color:#1f2937;margin-bottom:6px;">编辑目标规划界面</div>
+            <div style="font-size:13px;color:#888;line-height:1.6;">进入编辑模式，直接修改前端页面的文字内容、布局和样式</div>
+            <div style="margin-top:16px;display:inline-block;padding:8px 20px;background:linear-gradient(90deg,#16a34a,#22c55e);color:#fff;border-radius:10px;font-size:13px;font-weight:700;">进入编辑</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 目标数据总览 -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">目标数据总览</div>
+        </div>
+        <div class="panel-body" id="goalOverview">
+          <div style="text-align:center;padding:24px;color:#aaa;">加载中...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── 数据报表 ─── -->
+    <div class="page-section" id="page-reports">
+      <div class="page-header">
+        <div class="page-title">数据报表 📈</div>
+        <button class="btn-add" onclick="refreshReports()" style="background:#7c3aed;">🔄 刷新数据</button>
+      </div>
+
+      <div class="stats-grid" id="reportStats"></div>
+
+      <div class="two-col" style="margin-bottom:22px;">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">用户活跃排行</div>
+          </div>
+          <div class="panel-body" id="userActivityRank">
+            <div style="text-align:center;padding:24px;color:#aaa;">加载中...</div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">操作类型分布</div>
+          </div>
+          <div class="panel-body" id="actionTypeDist">
+            <div style="text-align:center;padding:24px;color:#aaa;">加载中...</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">用户详细数据</div>
+          <span class="panel-action" id="reportUserCount">共 0 条</span>
+        </div>
+        <div class="panel-body" style="padding:0">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>用户</th>
+                  <th>账号</th>
+                  <th>角色</th>
+                  <th>目标保存</th>
+                  <th>AI对话</th>
+                  <th>活跃分</th>
+                  <th>最后登录</th>
+                </tr>
+              </thead>
+              <tbody id="reportTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:16px;">
+        <div class="panel-header">
+          <div class="panel-title">全部活动日志</div>
+          <span class="panel-action" id="activityLogCount">共 0 条</span>
+        </div>
+        <div class="panel-body" style="padding:0;max-height:400px;overflow-y:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>用户</th>
+                <th>操作类型</th>
+                <th>详情</th>
+              </tr>
+            </thead>
+            <tbody id="activityLogBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── 系统设置 ─── -->
+    <div class="page-section" id="page-settings">
+      <div class="page-header">
+        <div class="page-title">系统设置 ⚙️</div>
+      </div>
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-body">
+            <div class="settings-section">
+              <h3>功能开关</h3>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-name">AI 智能顾问</div>
+                  <div class="setting-desc">开启后用户可使用 AI 对话功能</div>
+                </div>
+                <label class="switch"><input type="checkbox" checked id="settingAI" onchange="saveSetting('ai',this.checked)"/><span class="switch-slider"></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-name">目标提醒通知</div>
+                  <div class="setting-desc">定期向用户推送目标进度提醒</div>
+                </div>
+                <label class="switch"><input type="checkbox" checked id="settingRemind" onchange="saveSetting('remind',this.checked)"/><span class="switch-slider"></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-name">数据统计分析</div>
+                  <div class="setting-desc">采集匿名使用数据用于产品改进</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="settingStats" onchange="saveSetting('stats',this.checked)"/><span class="switch-slider"></span></label>
+              </div>
+            </div>
+
+            <div class="settings-section">
+              <h3>账号安全</h3>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-name">双重身份验证</div>
+                  <div class="setting-desc">登录时需要额外验证码</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="setting2FA" onchange="saveSetting('2fa',this.checked)"/><span class="switch-slider"></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-name">登录日志记录</div>
+                  <div class="setting-desc">记录所有账号登录历史</div>
+                </div>
+                <label class="switch"><input type="checkbox" checked id="settingLoginLog" onchange="saveSetting('loginLog',this.checked)"/><span class="switch-slider"></span></label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-body">
+            <div class="settings-section">
+              <h3>关于系统</h3>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-name">系统版本</div>
+                  <div class="setting-desc">瘦吧 KA 目标规划系统 v1.1.0</div>
+                </div>
+                <span style="font-size:12px;color:#16a34a;font-weight:700;">最新版本</span>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-name">数据清理</div>
+                  <div class="setting-desc">清除所有用户活动日志（不删除账号）</div>
+                </div>
+                <button onclick="clearActivityLogs()" style="padding:6px 14px;border:1.5px solid #ffa39e;border-radius:8px;color:#ff4d4f;background:#fff1f0;font-size:12px;font-weight:700;cursor:pointer;">清除日志</button>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-name">重置演示数据</div>
+                  <div class="setting-desc">恢复默认的演示用户和数据</div>
+                </div>
+                <button onclick="resetDemoData()" style="padding:6px 14px;border:1.5px solid var(--border);border-radius:8px;color:var(--text-sub);background:#f9fafb;font-size:12px;font-weight:700;cursor:pointer;">重置</button>
+              </div>
+            </div>
+
+            <div class="settings-section">
+              <h3>存储使用情况</h3>
+              <div id="storageUsage" style="padding:8px 0;">
+                <div style="font-size:13px;color:var(--text-sub);">计算中...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ═══ 用户弹窗 ═══ -->
+<div class="user-modal-overlay" id="userModalOverlay" onclick="if(event.target===this)closeUserModal()">
+  <div class="user-modal">
+    <div class="user-modal-header">
+      <div class="user-modal-title" id="userModalTitle">新增用户</div>
+      <button class="user-modal-close" onclick="closeUserModal()">✕</button>
+    </div>
+    <div class="user-modal-body" id="userModalBody"></div>
+  </div>
+</div>
+
+<!-- 公告弹窗 -->
+<div class="user-modal-overlay" id="announcementOverlay" onclick="if(event.target===this)closeAnnouncement()">
+  <div class="user-modal">
+    <div class="user-modal-header">
+      <div class="user-modal-title">发布公告</div>
+      <button class="user-modal-close" onclick="closeAnnouncement()">✕</button>
+    </div>
+    <div class="user-modal-body">
+      <div class="um-field">
+        <label>公告标题</label>
+        <input type="text" id="annoTitle" placeholder="请输入公告标题" />
+      </div>
+      <div class="um-field">
+        <label>公告内容</label>
+        <textarea id="annoContent" placeholder="请输入公告内容..." style="width:100%;min-height:100px;border:1.5px solid #e8e8e8;border-radius:10px;padding:10px 14px;font-size:14px;resize:vertical;outline:none;font-family:inherit;"></textarea>
+      </div>
+      <div class="um-btn-row">
+        <button class="um-btn um-btn-cancel" onclick="closeAnnouncement()">取消</button>
+        <button class="um-btn um-btn-primary" onclick="publishAnnouncement()">发布</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .btn-add {
+    padding: 9px 20px; border: none; border-radius: 10px;
+    background: linear-gradient(90deg, #ff758c, #ff6b35);
+    color: #fff; font-size: 14px; font-weight: 700;
+    cursor: pointer; box-shadow: 0 4px 12px rgba(255,107,53,0.28);
+    transition: all 0.15s;
+  }
+  .btn-add:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(255,107,53,0.38); }
+
+  .user-modal-overlay {
+    display: none;
+    position: fixed; inset: 0; z-index: 1000;
+    background: rgba(0,0,0,0.45);
+    align-items: center; justify-content: center;
+  }
+  .user-modal-overlay.show { display: flex; }
+  .user-modal {
+    background: #fff; border-radius: 20px;
+    padding: 28px 28px 24px;
+    max-width: 460px; width: 92%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    animation: modalFadeIn 0.2s ease;
+    max-height: 90vh; overflow-y: auto;
+  }
+  @keyframes modalFadeIn {
+    from { opacity: 0; transform: translateY(-16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .user-modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .user-modal-title { font-size: 18px; font-weight: 800; color: var(--text); }
+  .user-modal-close {
+    width: 32px; height: 32px; border: none; background: #f3f4f6;
+    border-radius: 50%; font-size: 14px; color: #666;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .user-modal-close:hover { background: #ff4d4f; color: #fff; }
+  .user-modal-body { display: flex; flex-direction: column; gap: 14px; }
+  .um-field label { display: block; font-size: 13px; font-weight: 600; color: #555; margin-bottom: 6px; }
+  .um-field input, .um-field select {
+    width: 100%; height: 44px;
+    border: 1.5px solid #e8e8e8; border-radius: 10px;
+    padding: 0 14px; font-size: 15px; color: #333;
+    background: #fafafa; outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .um-field select { cursor: pointer; }
+  .um-field input:focus, .um-field select:focus {
+    border-color: #ff758c; background: #fff;
+    box-shadow: 0 0 0 3px rgba(255,117,140,0.12);
+  }
+  .um-error { font-size: 12px; color: #ff4d4f; min-height: 18px; text-align: center; }
+  .um-btn-row { display: flex; gap: 10px; margin-top: 4px; }
+  .um-btn {
+    flex: 1; height: 46px; border: none; border-radius: 12px;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .um-btn:hover { transform: translateY(-1px); }
+  .um-btn-primary { background: linear-gradient(90deg, #ff758c, #ff6b35); color: #fff; box-shadow: 0 4px 14px rgba(255,107,53,0.3); }
+  .um-btn-danger { background: #fff1f0; color: #ff4d4f; border: 1.5px solid #ffa39e; }
+  .um-btn-cancel { background: #f3f4f6; color: #666; }
+  .um-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+</style>
+
+<script>
+  // ─── file:// 协议检测：自动跳转到本地服务器 ───
+  (function() {
+    if (window.location.protocol === 'file:') {
+      var search = window.location.search || '';
+      window.location.replace(window.location.origin + '/admin.html' + search);
+      return;
+    }
+  })();
+
+  // ════════════════════════════════════════
+  // 数据层
+  // ════════════════════════════════════════
+  const MOCK_USERS_DB_KEY = 'shouba_mock_users_v2';
+  const DB_VERSION_KEY = 'shouba_db_version';
+  const DB_VERSION = '1.4';
+  const STATS_KEY = 'shouba_global_stats';
+  const SETTINGS_KEY = 'shouba_settings';
+
+  const DEFAULT_MOCK_USERS = [
+    { username: 'admin',       password: '123456', name: '管理员',   role: 'admin',  avatar: '👑', status: 'active', lastLogin: Date.now() },
+    { username: 'xiaoyu',      password: '123456', name: '晓宇管理', role: 'admin',  avatar: '🔥', status: 'active', lastLogin: Date.now() },
+    { username: 'liyaxin',     password: '123456', name: '李雅欣',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'niexueer',    password: '123456', name: '聂雪儿',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'wangjing',    password: '123456', name: '王静',     role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'huangyuzi',   password: '123456', name: '黄钰姿',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'chenyanyuan', password: '123456', name: '陈燕缘',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'huangchunliu',password: '123456', name: '黄春柳',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'chenglifang', password: '123456', name: '陈丽芳',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'wangjingping',password: '123456', name: '王景平',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'songdong',    password: '123456', name: '宋冬',     role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'liangjiayuan',password: '123456', name: '梁佳媛',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'lvqi',        password: '123456', name: '吕奇',     role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'liulongxing', password: '123456', name: '刘龙兴',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'yangxiaoqing', password: '123456', name: '杨小青',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'baidongyang',  password: '123456', name: '白东阳',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'yujianru',    password: '123456', name: '余嘉如',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'fengxiaoyu',  password: '123456', name: '封晓宇',   role: 'viewer', avatar: '👁', status: 'active', lastLogin: Date.now() - 259200000 },
+  ];
+
+  function getAdminMockUsers() {
+    try {
+      const raw = localStorage.getItem(MOCK_USERS_DB_KEY);
+      if (!raw) return DEFAULT_MOCK_USERS;
+      const users = JSON.parse(raw);
+      if (!Array.isArray(users) || users.length === 0) return DEFAULT_MOCK_USERS;
+      return users;
+    } catch(e) { return DEFAULT_MOCK_USERS; }
+  }
+  function saveAdminMockUsers(db) {
+    localStorage.setItem(MOCK_USERS_DB_KEY, JSON.stringify(db));
+    // 同步到服务器 API（后台修改的账号密码，登录页也能用）
+    try {
+      fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(db)
+      }).catch(() => {});
+    } catch(e) {}
+  }
+  // 初始化：优先从 API 加载，其次 localStorage，最后默认值
+  (function initAdminUsers() {
+    try {
+      const currentVersion = localStorage.getItem(DB_VERSION_KEY);
+      const raw = localStorage.getItem(MOCK_USERS_DB_KEY);
+      let users = null;
+      if (raw) { try { users = JSON.parse(raw); } catch(e) {} }
+      if (currentVersion !== DB_VERSION ||
+          !Array.isArray(users) ||
+          users.length === 0 ||
+          !users.find(u => u.role === 'admin')) {
+        saveAdminMockUsers(DEFAULT_MOCK_USERS);
+        localStorage.setItem(DB_VERSION_KEY, DB_VERSION);
+      }
+      // 后台异步从 API 同步最新数据
+      fetch('/api/users').then(r => r.ok ? r.json() : null).then(apiUsers => {
+        if (Array.isArray(apiUsers) && apiUsers.length > 0 && apiUsers.find(u => u.role === 'admin')) {
+          saveAdminMockUsers(apiUsers);
+          localStorage.setItem(DB_VERSION_KEY, DB_VERSION);
+          // 刷新当前页面数据
+          filterUserTable();
+        }
+      }).catch(() => {});
+    } catch(e) {
+      saveAdminMockUsers(DEFAULT_MOCK_USERS);
+      try { localStorage.setItem(DB_VERSION_KEY, DB_VERSION); } catch(ex) {}
+    }
+  })();
+
+  function getGlobalStats() {
+    try { return JSON.parse(localStorage.getItem(STATS_KEY)) || { chatCount: 0, goalSaveCount: 0, activities: [] }; }
+    catch(e) { return { chatCount: 0, goalSaveCount: 0, activities: [] }; }
+  }
+
+  function getSettings() {
+    try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; }
+    catch(e) { return {}; }
+  }
+  function saveSettings(s) { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); }
+
+  // ════════════════════════════════════════
+  // 路由守卫
+  // ════════════════════════════════════════
+  (function authGuard() {
+    // 优先从 URL 参数获取登录信息（兼容云部署）
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlToken = urlParams.get('token');
+    const urlUser = urlParams.get('user');
+    const urlRole = urlParams.get('role');
+    const urlAvatar = urlParams.get('avatar');
+
+    const token = urlToken || localStorage.getItem('auth_token') || sessionStorage.getItem('auth_token');
+
+    // 无 token 但也没有 URL 参数时，跳转到登录页
+    if (!token && !urlToken) { window.location.href = 'login.html'; return; }
+
+    // 如果通过 URL 参数登录，保存到 storage
+    if (urlToken) {
+      const storage = (urlParams.get('remember') === '1') ? localStorage : sessionStorage;
+      storage.setItem('auth_token', urlToken);
+      const userInfo = { username: urlUser || 'admin', name: urlUser || '管理员', role: urlRole || 'admin', avatar: urlAvatar || '👑' };
+      storage.setItem('auth_user', JSON.stringify(userInfo));
+      // 清除 URL 参数，避免暴露
+      window.history.replaceState({}, '', 'admin.html');
+    }
+
+    const userStr = localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user');
+    if (userStr) {
+      try {
+        const user = JSON.parse(userStr);
+        document.getElementById('topbarUsername').textContent = user.name || user.username;
+        document.getElementById('topbarRole').textContent = user.role || '';
+        document.getElementById('userAvatar').textContent = user.avatar || '👤';
+        currentUserName = user.name || user.username;
+        currentUserRole = user.role;
+      } catch(e) {}
+    }
+  })();
+
+  let currentUserName = '管理员';
+  let currentUserRole = 'admin';
+
+  // ════════════════════════════════════════
+  // 时钟
+  // ════════════════════════════════════════
+  function updateClock() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2,'0');
+    const m = String(now.getMinutes()).padStart(2,'0');
+    const days = ['周日','周一','周二','周三','周四','周五','周六'];
+    const el = document.getElementById('liveClock');
+    const dateEl = document.getElementById('liveDate');
+    const pageDateEl = document.getElementById('pageDate');
+    if (el) el.textContent = h + ':' + m;
+    const dateStr = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 ${days[now.getDay()]}`;
+    if (dateEl) dateEl.textContent = dateStr;
+    if (pageDateEl) pageDateEl.textContent = dateStr;
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // 问候语
+  function setGreeting() {
+    const h = new Date().getHours();
+    let g = h < 6 ? '深夜好' : h < 12 ? '早上好' : h < 14 ? '中午好' : h < 18 ? '下午好' : '晚上好';
+    const el = document.getElementById('welcomeGreeting');
+    if (el) el.innerHTML = g + '，<span style="color:rgba(255,255,255,0.95)">' + currentUserName + '</span> 👋';
+  }
+  setGreeting();
+
+  // ════════════════════════════════════════
+  // 侧边栏
+  // ════════════════════════════════════════
+  let sidebarCollapsed = false;
+
+  function toggleSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    const mainArea = document.getElementById('mainArea');
+    const isMobile = window.innerWidth <= 768;
+    if (isMobile) {
+      sidebar.classList.toggle('mobile-open');
+      document.getElementById('sidebarMask').classList.toggle('show', sidebar.classList.contains('mobile-open'));
+    } else {
+      sidebarCollapsed = !sidebarCollapsed;
+      sidebar.classList.toggle('collapsed', sidebarCollapsed);
+      mainArea.classList.toggle('collapsed', sidebarCollapsed);
+    }
+  }
+
+  function closeMobileSidebar() {
+    document.getElementById('sidebar').classList.remove('mobile-open');
+    document.getElementById('sidebarMask').classList.remove('show');
+  }
+
+  // ════════════════════════════════════════
+  // 页面切换
+  // ════════════════════════════════════════
+  const pageTitles = { dashboard:'仪表盘', users:'用户管理', goals:'目标规划', reports:'数据报表', settings:'系统设置' };
+
+  function switchPage(pageId, navEl) {
+    try {
+      document.querySelectorAll('.page-section').forEach(function(s) { s.classList.remove('active'); });
+      var target = document.getElementById('page-' + pageId);
+      if (target) target.classList.add('active');
+      document.querySelectorAll('.nav-item').forEach(function(n) { n.classList.remove('active'); });
+      if (navEl) navEl.classList.add('active');
+      var bcEl = document.getElementById('breadcrumbCurrent');
+      if (bcEl) bcEl.textContent = pageTitles[pageId] || pageId;
+      closeMobileSidebar();
+      if (pageId === 'users') { try { filterUserTable(); } catch(e) {} }
+      if (pageId === 'reports') { try { refreshReports(); } catch(e) {} }
+      if (pageId === 'dashboard') { try { refreshDashboard(); } catch(e) {} }
+      if (pageId === 'goals') { try { refreshGoalOverview(); } catch(e) {} }
+      if (pageId === 'settings') { try { refreshSettingsPage(); } catch(e) {} }
+    } catch(err) { console.error('switchPage error:', err); }
+  }
+
+  // 用 addEventListener 绑定侧边栏导航（兼容 iframe 预览环境）
+  document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.nav-item').forEach(function(item) {
+      item.addEventListener('click', function(e) {
+        e.preventDefault();
+        var onclick = item.getAttribute('onclick');
+        if (!onclick) return;
+        if (onclick.indexOf('doLogout') !== -1) { doLogout(); return; }
+        if (onclick.indexOf("'index.html'") !== -1 || onclick.indexOf("location.href='index.html'") !== -1) { window.location.href = 'index.html'; return; }
+        if (onclick.indexOf('switchPage') !== -1) {
+          var match = onclick.match(/switchPage\(['"]([^'"]+)['"]/);
+          if (match) switchPage(match[1], item);
+        }
+      });
+    });
+    // sidebar-brand 点击
+    var brand = document.querySelector('.sidebar-brand');
+    if (brand) {
+      brand.addEventListener('click', function(e) {
+        e.preventDefault();
+        switchPage('dashboard', document.querySelector('.sidebar-nav .nav-item'));
+      });
+    }
+  });
+  // DOMContentLoaded 可能已过时，立即执行一次
+  (function bindNavNow() {
+    setTimeout(function() {
+      // 绑定所有 .nav-item（包括 sidebar-nav 和 sidebar-footer 中的）
+      document.querySelectorAll('.nav-item').forEach(function(item) {
+        if (item._navBound) return;
+        item._navBound = true;
+        item.addEventListener('click', function(e) {
+          e.preventDefault();
+          var onclick = item.getAttribute('onclick');
+          if (!onclick) return;
+          // 退出登录
+          if (onclick.indexOf('doLogout') !== -1) { doLogout(); return; }
+          // 进入应用
+          if (onclick.indexOf('location.href') !== -1 || (onclick.indexOf("'index.html'") !== -1)) { window.location.href = 'index.html'; return; }
+          // 页面切换
+          if (onclick.indexOf('switchPage') !== -1) {
+            var match = onclick.match(/switchPage\(['"]([^'"]+)['"]/);
+            if (match) switchPage(match[1], item);
+          }
+        });
+      });
+    }, 100);
+  })();
+
+  // 快捷入口绑定
+  (function bindQuickItems() {
+    setTimeout(function() {
+      document.querySelectorAll('.quick-item').forEach(function(item) {
+        if (item._quickBound) return;
+        item._quickBound = true;
+        item.addEventListener('click', function(e) {
+          var onclick = item.getAttribute('onclick');
+          if (!onclick) return;
+          if (onclick.indexOf('switchPage') !== -1) {
+            e.preventDefault();
+            var match = onclick.match(/switchPage\(['"]([^'"]+)['"]/);
+            if (match) switchPage(match[1], document.querySelector('[onclick*=' + match[1] + ']'));
+          } else if (onclick.indexOf('doLogout') !== -1) { e.preventDefault(); doLogout(); }
+          else if (onclick.indexOf('openAnnouncement') !== -1) { e.preventDefault(); openAnnouncement(); }
+          else if (onclick.indexOf('exportData') !== -1) { e.preventDefault(); exportData(); }
+        });
+      });
+    }, 150);
+  })();
+
+  function refreshCurrentPage() {
+    const active = document.querySelector('.page-section.active');
+    if (!active) return;
+    const id = active.id.replace('page-','');
+    const btn = document.querySelector('[onclick="refreshCurrentPage()"]');
+    if (btn) { btn.style.transform = 'rotate(360deg)'; btn.style.transition = 'transform 0.5s'; setTimeout(() => { btn.style.transform = ''; btn.style.transition = ''; }, 500); }
+    switchPage(id, null);
+  }
+
+  // ════════════════════════════════════════
+  // 仪表盘
+  // ════════════════════════════════════════
+  function countTeamHistoryEntries() {
+    let total = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith('shouba_team_history_')) {
+        try { const arr = JSON.parse(localStorage.getItem(key)); if (Array.isArray(arr)) total += arr.length; } catch(e) {}
+      }
+    }
+    return total;
+  }
+
+  function calcGoalCompletionRate() {
+    const users = getAdminMockUsers();
+    let usersWithGoals = 0;
+    users.forEach(u => {
+      try { const arr = JSON.parse(localStorage.getItem('shouba_team_history_'+u.username)||'[]'); if (Array.isArray(arr) && arr.length > 0) usersWithGoals++; } catch(e) {}
+    });
+    return Math.round((usersWithGoals / Math.max(users.length, 1)) * 100);
+  }
+
+  function drawSparkline(containerId, values, color) {
+    const container = document.getElementById(containerId);
+    if (!container || !values || values.length < 2) return;
+    const w = 120, h = 36;
+    const max = Math.max(...values, 1);
+    const min = Math.min(...values, 0);
+    const range = max - min || 1;
+    const pts = values.map((v, i) => {
+      const x = (i / (values.length-1)) * (w-4) + 2;
+      const y = h - 4 - ((v - min) / range) * (h-8);
+      return x + ',' + y;
+    }).join(' ');
+    container.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="${pts.split(' ').slice(-1)[0].split(',')[0]}" cy="${pts.split(' ').slice(-1)[0].split(',')[1]}" r="3" fill="${color}"/>
+    </svg>`;
+  }
+
+  function refreshDashboard() {
+    const users = getAdminMockUsers();
+    const stats = getGlobalStats();
+
+    document.getElementById('statTotalUsers').textContent = users.length;
+    document.getElementById('bannerUserCount').textContent = users.length;
+    document.getElementById('statUsersChange').textContent = '共 ' + users.length + ' 个账号';
+
+    const activeGoals = countTeamHistoryEntries();
+    document.getElementById('statActiveGoals').textContent = activeGoals;
+    document.getElementById('statGoalsChange').textContent = '累计 ' + activeGoals + ' 次保存';
+
+    const chatCount = stats.chatCount || 0;
+    document.getElementById('statChatCount').textContent = chatCount.toLocaleString();
+    document.getElementById('statChatChange').textContent = '累计对话次数';
+
+    const rate = calcGoalCompletionRate();
+    document.getElementById('statGoalRate').textContent = rate + '%';
+    document.getElementById('statRateChange').textContent = '已设目标用户占比';
+
+    // 徽标
+    const badge = document.getElementById('userCountBadge');
+    if (badge) badge.textContent = users.length;
+
+    // 迷你折线图（模拟趋势）
+    const c = chatCount;
+    drawSparkline('sparkUsers', [1,1,1,2,2,2,users.length], '#ff6b35');
+    drawSparkline('sparkGoals', [0,0,1,activeGoals||1,activeGoals||1], '#ff758c');
+    drawSparkline('sparkChat', [0,Math.floor(c*0.2),Math.floor(c*0.4),Math.floor(c*0.6),Math.floor(c*0.8),c], '#7c3aed');
+    drawSparkline('sparkRate', [0,10,20,40,rate], '#16a34a');
+
+    // 动态列表
+    const activities = (stats.activities || []).slice(0, 8);
+    const listEl = document.getElementById('activityList');
+    if (!activities.length) {
+      listEl.innerHTML = '<div style="text-align:center;padding:24px;color:#aaa;font-size:13px;">暂无动态，快去使用 AI 顾问吧 🎯</div>';
+      return;
+    }
+    const dotColors = { chat:'dot-purple', goal:'dot-green', login:'dot-orange' };
+    const actionLabels = { chat:'使用 AI 对话', goal:'保存了目标规划', login:'登录了系统' };
+    listEl.innerHTML = activities.map(a => `
+      <div class="activity-item">
+        <div class="activity-dot ${dotColors[a.action]||'dot-blue'}"></div>
+        <div class="activity-text"><strong>${a.user||'未知用户'}</strong> ${actionLabels[a.action]||a.action}${a.detail ? ' — ' + a.detail : ''}</div>
+        <div class="activity-time">${formatActivityTime(a.time)}</div>
+      </div>
+    `).join('');
+  }
+
+  function refreshSystemStatus() {
+    const used = JSON.stringify(localStorage).length;
+    const el = document.getElementById('storageInfo');
+    if (el) el.textContent = (used / 1024).toFixed(1) + ' KB';
+  }
+
+  function formatActivityTime(ts) {
+    if (!ts) return '';
+    const diff = Date.now() - ts;
+    if (diff < 60000) return '刚刚';
+    if (diff < 3600000) return Math.floor(diff/60000) + '分钟前';
+    if (diff < 86400000) return Math.floor(diff/3600000) + '小时前';
+    const d = new Date(ts);
+    return (d.getMonth()+1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+  }
+
+  refreshDashboard();
+  refreshSystemStatus();
+
+  // ════════════════════════════════════════
+  // 用户管理 + 分页 + 搜索
+  // ════════════════════════════════════════
+  const PAGE_SIZE = 8;
+  let userPage = 1;
+  let filteredUsers = [];
+
+  const AVATARS = ['👑','✏️','👁','🎯','💰','🌟','🔥','💎','🚀','💡','🎨','🏆','📋','📊','🎓','💼'];
+  const ROLE_MAP = { admin:'Admin', viewer:'Viewer' };
+  const ROLE_TAG_MAP = { admin:'tag-admin', viewer:'tag-viewer' };
+
+  function formatLastLogin(ts) {
+    if (!ts) return '从未登录';
+    const diff = Date.now() - ts;
+    if (diff < 60000) return '刚刚';
+    if (diff < 3600000) return Math.floor(diff/60000) + '分钟前';
+    if (diff < 86400000) return Math.floor(diff/3600000) + '小时前';
+    if (diff < 604800000) return Math.floor(diff/86400000) + '天前';
+    const d = new Date(ts);
+    return d.getFullYear() + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + String(d.getDate()).padStart(2,'0');
+  }
+
+  function getUserGoalCount(username) {
+    try { const arr = JSON.parse(localStorage.getItem('shouba_team_history_'+username)||'[]'); return Array.isArray(arr) ? arr.length : 0; } catch(e) { return 0; }
+  }
+
+  function filterUserTable() {
+    const keyword = (document.getElementById('userSearchInput')?.value || '').toLowerCase();
+    const roleFilter = document.getElementById('userRoleFilter')?.value || '';
+    const statusFilter = document.getElementById('userStatusFilter')?.value || '';
+    const users = getAdminMockUsers();
+    filteredUsers = users.filter(u => {
+      const matchKw = !keyword || u.username.toLowerCase().includes(keyword) || (u.name||'').toLowerCase().includes(keyword);
+      const matchRole = !roleFilter || u.role === roleFilter;
+      const matchStatus = !statusFilter || u.status === statusFilter;
+      return matchKw && matchRole && matchStatus;
+    });
+    userPage = 1;
+    renderUserTablePage();
+  }
+
+  function renderUserTablePage() {
+    const total = filteredUsers.length;
+    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    userPage = Math.min(userPage, totalPages);
+    const start = (userPage - 1) * PAGE_SIZE;
+    const pageUsers = filteredUsers.slice(start, start + PAGE_SIZE);
+
+    const countLabel = document.getElementById('userCountLabel');
+    if (countLabel) countLabel.textContent = '共 ' + total + ' 条记录';
+
+    const tbody = document.getElementById('userTableBody');
+    if (!pageUsers.length) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;color:#aaa;">暂无匹配的用户</td></tr>';
+    } else {
+      tbody.innerHTML = pageUsers.map((u, relIdx) => {
+        const absIdx = filteredUsers.indexOf(u);
+        const goalCount = getUserGoalCount(u.username);
+        return `<tr>
+          <td>
+            <div class="user-avatar-cell">
+              <div class="user-avatar-icon">${u.avatar||'👤'}</div>
+              <div class="user-cell-info">
+                <div class="user-cell-name">${u.name||'-'}</div>
+                <div class="user-cell-account">${u.username}</div>
+              </div>
+            </div>
+          </td>
+          <td><code style="font-size:12px;background:#f9fafb;padding:2px 6px;border-radius:4px;">${u.username}</code></td>
+          <td style="font-family:monospace;color:#ccc;font-size:12px;">${u.password ? '•'.repeat(Math.min(u.password.length,8)) : '-'}</td>
+          <td><span class="tag ${ROLE_TAG_MAP[u.role]||'tag-viewer'}">${ROLE_MAP[u.role]||u.role}</span></td>
+          <td><span class="tag ${u.status==='active'?'tag-active':'tag-inactive'}">${u.status==='active'?'正常':'禁用'}</span></td>
+          <td>${formatLastLogin(u.lastLogin)}</td>
+          <td><span style="font-weight:700;color:#7c3aed;">${goalCount}</span> 次</td>
+          <td style="white-space:nowrap;">
+            <a style="color:#ff6b35;cursor:pointer;font-size:12px;margin-right:10px;" onclick="openUserModal(${absIdx})">编辑</a>
+            <a style="color:#ff4d4f;cursor:pointer;font-size:12px;" onclick="deleteUser(${absIdx})">删除</a>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    // 分页
+    const info = document.getElementById('paginationInfo');
+    if (info) info.textContent = `第 ${start+1}–${Math.min(start+PAGE_SIZE, total)} 条，共 ${total} 条`;
+    const btns = document.getElementById('paginationBtns');
+    if (btns) {
+      let html = `<button class="page-btn" onclick="gotoPage(${userPage-1})" ${userPage<=1?'disabled':''}>‹</button>`;
+      for (let p = 1; p <= totalPages; p++) {
+        if (totalPages <= 6 || Math.abs(p-userPage) <= 1 || p === 1 || p === totalPages) {
+          html += `<button class="page-btn ${p===userPage?'active':''}" onclick="gotoPage(${p})">${p}</button>`;
+        } else if (Math.abs(p-userPage) === 2) {
+          html += `<span style="line-height:32px;color:#ccc;padding:0 4px;">…</span>`;
+        }
+      }
+      html += `<button class="page-btn" onclick="gotoPage(${userPage+1})" ${userPage>=totalPages?'disabled':''}>›</button>`;
+      btns.innerHTML = html;
+    }
+  }
+
+  function gotoPage(p) { userPage = p; renderUserTablePage(); }
+  function refreshUserPage() { filterUserTable(); }
+
+  filterUserTable();
+
+  // ─── 新增/编辑用户弹窗 ───
+  let editingUserIndex = -1;
+
+  function openUserModal(index) {
+    editingUserIndex = (typeof index === 'number') ? index : -1;
+    const isEdit = editingUserIndex >= 0;
+    const users = getAdminMockUsers();
+    const user = isEdit ? users[editingUserIndex] : {};
+
+    document.getElementById('userModalTitle').textContent = isEdit ? '编辑用户' : '新增用户';
+
+    document.getElementById('userModalBody').innerHTML = `
+      <div class="um-field">
+        <label>账号</label>
+        <input type="text" id="umUsername" value="${isEdit ? user.username : ''}" placeholder="请输入账号" />
+      </div>
+      <div class="um-field">
+        <label>${isEdit ? '新密码（留空不修改）' : '密码'}</label>
+        <input type="password" id="umPassword" value="" placeholder="${isEdit ? '留空则不修改密码' : '请输入密码（至少4位）'}" />
+      </div>
+      <div class="um-field-row">
+        <div class="um-field">
+          <label>姓名</label>
+          <input type="text" id="umName" value="${isEdit ? (user.name||'') : ''}" placeholder="请输入姓名" />
+        </div>
+        <div class="um-field">
+          <label>角色</label>
+          <select id="umRole">
+            <option value="admin" ${isEdit&&user.role==='admin'?'selected':''}>管理员 (Admin)</option>
+            <option value="viewer" ${(!isEdit||user.role==='viewer')?'selected':''}>访客 (Viewer)</option>
+          </select>
+        </div>
+      </div>
+      <div class="um-field-row">
+        <div class="um-field">
+          <label>状态</label>
+          <select id="umStatus">
+            <option value="active" ${(!isEdit||user.status==='active')?'selected':''}>正常</option>
+            <option value="inactive" ${isEdit&&user.status==='inactive'?'selected':''}>禁用</option>
+          </select>
+        </div>
+        <div class="um-field">
+          <label>头像</label>
+          <select id="umAvatar">
+            ${AVATARS.map(a => `<option value="${a}" ${isEdit&&user.avatar===a?'selected':''}>${a} ${a}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="um-error" id="umError"></div>
+      <div class="um-btn-row">
+        ${isEdit ? `<button class="um-btn um-btn-danger" onclick="deleteUser(${editingUserIndex}); closeUserModal();">删除</button>` : ''}
+        <button class="um-btn um-btn-cancel" onclick="closeUserModal()">取消</button>
+        <button class="um-btn um-btn-primary" onclick="saveUserModal()">保存</button>
+      </div>
+    `;
+    document.getElementById('userModalOverlay').classList.add('show');
+  }
+
+  function closeUserModal() { document.getElementById('userModalOverlay').classList.remove('show'); }
+
+  function saveUserModal() {
+    const errEl = document.getElementById('umError');
+    const isEdit = editingUserIndex >= 0;
+    const users = getAdminMockUsers();
+    const newUsername = document.getElementById('umUsername').value.trim();
+    const password = document.getElementById('umPassword').value;
+    const name = document.getElementById('umName').value.trim();
+    const role = document.getElementById('umRole').value;
+    const status = document.getElementById('umStatus').value;
+    const avatar = document.getElementById('umAvatar').value;
+
+    if (!newUsername) { errEl.textContent = '账号不能为空'; return; }
+    if (newUsername.length < 2) { errEl.textContent = '账号至少2个字符'; return; }
+    if (!isEdit && !password) { errEl.textContent = '密码不能为空'; return; }
+    if (!isEdit && password.length < 4) { errEl.textContent = '密码至少4位'; return; }
+    if (!name) { errEl.textContent = '姓名不能为空'; return; }
+
+    if (isEdit) {
+      const oldUsername = users[editingUserIndex].username;
+      if (newUsername !== oldUsername && users.find((u,idx) => idx !== editingUserIndex && u.username === newUsername)) {
+        errEl.textContent = '该账号已被其他用户使用'; return;
+      }
+      if (newUsername !== oldUsername) {
+        const oldData = localStorage.getItem('shouba_team_history_' + oldUsername);
+        if (oldData) { localStorage.setItem('shouba_team_history_' + newUsername, oldData); localStorage.removeItem('shouba_team_history_' + oldUsername); }
+        users[editingUserIndex].username = newUsername;
+      }
+      Object.assign(users[editingUserIndex], { name, role, status, avatar });
+      if (password) users[editingUserIndex].password = password;
+    } else {
+      if (users.find(u => u.username === newUsername)) { errEl.textContent = '该账号已存在'; return; }
+      users.push({ username: newUsername, password, name, role, avatar, status, lastLogin: null });
+    }
+
+    saveAdminMockUsers(users);
+    closeUserModal();
+    filterUserTable();
+    refreshDashboard();
+    showToast(isEdit ? '用户信息已更新' : '用户已创建', isEdit ? '✏️' : '✅');
+  }
+
+  function deleteUser(index) {
+    const users = getAdminMockUsers();
+    if (index < 0 || index >= users.length) return;
+    const user = users[index];
+    const currentUser = JSON.parse(localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user') || '{}');
+    if (user.username === currentUser.username) { showToast('不能删除当前登录的账号', '⚠️'); return; }
+    if (!confirm('确定要删除用户「' + (user.name||user.username) + '」吗？')) return;
+    users.splice(index, 1);
+    saveAdminMockUsers(users);
+    filterUserTable();
+    refreshDashboard();
+    showToast('用户已删除', '🗑️');
+  }
+
+  // ════════════════════════════════════════
+  // 目标规划总览
+  // ════════════════════════════════════════
+  function refreshGoalOverview() {
+    const users = getAdminMockUsers();
+    const el = document.getElementById('goalOverview');
+    if (!el) return;
+    let html = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;">';
+    users.forEach(u => {
+      const count = getUserGoalCount(u.username);
+      html += `<div style="padding:14px 16px;background:#f9fafb;border-radius:12px;display:flex;align-items:center;gap:12px;">
+        <div style="font-size:28px;">${u.avatar||'👤'}</div>
+        <div>
+          <div style="font-size:13px;font-weight:700;">${u.name||u.username}</div>
+          <div style="font-size:12px;color:#888;margin-top:2px;">已保存 <strong style="color:#7c3aed;">${count}</strong> 个目标规划</div>
+        </div>
+      </div>`;
+    });
+    html += '</div>';
+    el.innerHTML = html;
+  }
+
+  // ════════════════════════════════════════
+  // 数据报表
+  // ════════════════════════════════════════
+  function refreshReports() {
+    const users = getAdminMockUsers();
+    const stats = getGlobalStats();
+    const activities = stats.activities || [];
+
+    const userStats = {};
+    users.forEach(u => { userStats[u.username] = { chat:0, goal:0, login:0, saves:0 }; });
+    activities.forEach(a => {
+      if (!userStats[a.user]) userStats[a.user] = { chat:0, goal:0, login:0, saves:0 };
+      if (a.action==='chat') userStats[a.user].chat++;
+      if (a.action==='goal') userStats[a.user].goal++;
+      if (a.action==='login') userStats[a.user].login++;
+    });
+    users.forEach(u => {
+      try { const arr = JSON.parse(localStorage.getItem('shouba_team_history_'+u.username)||'[]'); userStats[u.username].saves = arr.length; } catch(e) {}
+    });
+
+    const totalSaves = Object.values(userStats).reduce((s,v) => s+v.saves, 0);
+    const totalChats = stats.chatCount || 0;
+    const activeUsersCount = users.filter(u => u.status==='active').length;
+    const todayActivities = activities.filter(a => { const d=new Date(a.time); return d.toDateString()===new Date().toDateString(); }).length;
+
+    document.getElementById('reportStats').innerHTML = `
+      <div class="stat-card orange"><span class="stat-card-icon">👥</span><div class="stat-label">总用户数</div><div class="stat-value">${users.length}</div><div class="stat-change">活跃 ${activeUsersCount} 人</div></div>
+      <div class="stat-card pink"><span class="stat-card-icon">🎯</span><div class="stat-label">目标保存次数</div><div class="stat-value">${totalSaves}</div><div class="stat-change">累计所有用户</div></div>
+      <div class="stat-card purple"><span class="stat-card-icon">💬</span><div class="stat-label">AI 对话总数</div><div class="stat-value">${totalChats.toLocaleString()}</div><div class="stat-change">累计对话次数</div></div>
+      <div class="stat-card green"><span class="stat-card-icon">📅</span><div class="stat-label">今日操作</div><div class="stat-value">${todayActivities}</div><div class="stat-change">今日活动数</div></div>
+    `;
+
+    // 活跃排行 - 用进度条
+    const rankData = users.map(u => ({
+      name: u.name||u.username, avatar: u.avatar||'👤',
+      score: (userStats[u.username]?.goal||0)*3 + (userStats[u.username]?.chat||0)
+    })).sort((a,b) => b.score-a.score).slice(0,5);
+    const maxScore = Math.max(rankData[0]?.score||1, 1);
+    const colors = ['#ff6b35','#ff758c','#7c3aed','#2563eb','#16a34a'];
+    const rankEl = document.getElementById('userActivityRank');
+    if (!rankData.length || rankData[0].score === 0) {
+      rankEl.innerHTML = '<div style="text-align:center;padding:24px;color:#aaa;font-size:13px;">暂无活跃数据</div>';
+    } else {
+      rankEl.innerHTML = rankData.map((r,i) => `
+        <div class="report-chart-bar">
+          <div class="report-chart-bar-label">${r.avatar} ${r.name}</div>
+          <div class="report-chart-bar-track"><div class="report-chart-bar-fill" style="width:${Math.round(r.score/maxScore*100)}%;background:${colors[i]||'#ccc'};"></div></div>
+          <div class="report-chart-bar-val" style="color:${colors[i]||'#666'}">${r.score}分</div>
+        </div>
+      `).join('');
+    }
+
+    // 操作类型分布 - 圆环
+    const chatCount = activities.filter(a => a.action==='chat').length;
+    const goalCount = activities.filter(a => a.action==='goal').length;
+    const loginCount = activities.filter(a => a.action==='login').length;
+    const totalActs = chatCount + goalCount + loginCount || 1;
+    const distItems = [
+      { label:'AI 对话', count:chatCount, color:'#7c3aed' },
+      { label:'目标规划', count:goalCount, color:'#16a34a' },
+      { label:'登录', count:loginCount, color:'#ff6b35' },
+    ];
+    const distEl = document.getElementById('actionTypeDist');
+    // SVG 甜甜圈
+    const r = 50, cx = 70, cy = 70, stroke = 28;
+    const circ = 2 * Math.PI * r;
+    let offset = 0;
+    let svgPaths = '';
+    distItems.forEach(item => {
+      const pct = item.count / totalActs;
+      const dash = pct * circ;
+      svgPaths += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${item.color}" stroke-width="${stroke}" stroke-dasharray="${dash-1} ${circ}" stroke-dashoffset="${-offset}" stroke-linecap="butt" style="transition:stroke-dasharray 0.5s;"/>`;
+      offset += dash;
+    });
+    distEl.innerHTML = `<div class="donut-ring">
+      <svg width="140" height="140" viewBox="0 0 140 140">
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#f3f4f6" stroke-width="${stroke}"/>
+        ${svgPaths}
+        <text x="${cx}" y="${cy-6}" text-anchor="middle" font-size="18" font-weight="800" fill="#1f2937">${totalActs}</text>
+        <text x="${cx}" y="${cy+12}" text-anchor="middle" font-size="10" fill="#888">总操作</text>
+      </svg>
+      <div class="donut-ring-legend">
+        ${distItems.map(it => `<div class="donut-legend-item"><div class="donut-legend-dot" style="background:${it.color}"></div><span class="donut-legend-label">${it.label}</span><span class="donut-legend-val">${it.count}</span></div>`).join('')}
+      </div>
+    </div>`;
+
+    // 用户详细表格
+    document.getElementById('reportUserCount').textContent = '共 ' + users.length + ' 条';
+    const ROLE_TAG_MAP2 = { admin:'tag-admin', viewer:'tag-viewer' };
+    document.getElementById('reportTableBody').innerHTML = users.map(u => {
+      const us = userStats[u.username] || {};
+      const score = (us.goal||0)*3 + (us.chat||0);
+      return `<tr>
+        <td><div class="user-avatar-cell"><div class="user-avatar-icon">${u.avatar||'👤'}</div><div class="user-cell-info"><div class="user-cell-name">${u.name||'-'}</div></div></div></td>
+        <td><code style="font-size:12px;">${u.username}</code></td>
+        <td><span class="tag ${ROLE_TAG_MAP2[u.role]||'tag-viewer'}">${ROLE_MAP[u.role]||u.role}</span></td>
+        <td style="font-weight:700;color:#16a34a;">${us.saves||0}</td>
+        <td style="font-weight:700;color:#7c3aed;">${us.chat||0}</td>
+        <td style="font-weight:700;color:#ff6b35;">${score}</td>
+        <td>${formatLastLogin(u.lastLogin)}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="7" style="text-align:center;padding:24px;color:#aaa;">暂无数据</td></tr>';
+
+    // 活动日志
+    document.getElementById('activityLogCount').textContent = '共 ' + activities.length + ' 条';
+    const actionTagMap = { chat:'tag-viewer', goal:'tag-active', login:'tag-admin' };
+    const actionNameMap = { chat:'AI 对话', goal:'目标规划', login:'登录' };
+    document.getElementById('activityLogBody').innerHTML = activities.slice(0,50).map(a => `
+      <tr>
+        <td style="font-size:12px;color:#888;white-space:nowrap;">${formatActivityTime(a.time)}</td>
+        <td><strong>${a.user||'-'}</strong></td>
+        <td><span class="tag ${actionTagMap[a.action]||'tag-viewer'}">${actionNameMap[a.action]||a.action}</span></td>
+        <td style="font-size:12px;color:#666;">${a.detail||'-'}</td>
+      </tr>
+    `).join('') || '<tr><td colspan="4" style="text-align:center;padding:24px;color:#aaa;">暂无活动日志</td></tr>';
+  }
+
+  // ════════════════════════════════════════
+  // 系统设置
+  // ════════════════════════════════════════
+  function refreshSettingsPage() {
+    const settings = getSettings();
+    if (settings.ai !== undefined) document.getElementById('settingAI').checked = settings.ai;
+    if (settings.remind !== undefined) document.getElementById('settingRemind').checked = settings.remind;
+    if (settings.stats !== undefined) document.getElementById('settingStats').checked = settings.stats;
+    if (settings['2fa'] !== undefined) document.getElementById('setting2FA').checked = settings['2fa'];
+    if (settings.loginLog !== undefined) document.getElementById('settingLoginLog').checked = settings.loginLog;
+
+    // 存储使用情况
+    const el = document.getElementById('storageUsage');
+    if (el) {
+      const keys = Object.keys(localStorage).filter(k => k.startsWith('shouba_'));
+      let total = 0;
+      keys.forEach(k => { total += (localStorage.getItem(k)||'').length; });
+      el.innerHTML = keys.map(k => {
+        const size = (localStorage.getItem(k)||'').length;
+        return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f3f4f6;font-size:12px;">
+          <span style="color:#666;">${k.replace('shouba_','')}</span>
+          <span style="font-weight:700;color:#7c3aed;">${(size/1024).toFixed(1)} KB</span>
+        </div>`;
+      }).join('') + `<div style="margin-top:10px;font-size:12px;font-weight:700;color:#ff6b35;">合计: ${(total/1024).toFixed(1)} KB</div>`;
+    }
+  }
+
+  function saveSetting(key, val) {
+    const s = getSettings();
+    s[key] = val;
+    saveSettings(s);
+    showToast('设置已保存', '⚙️');
+  }
+
+  function clearActivityLogs() {
+    if (!confirm('确定要清除所有活动日志吗？此操作不可撤销。')) return;
+    const stats = getGlobalStats();
+    stats.activities = [];
+    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    showToast('活动日志已清除', '🗑️');
+    refreshSettingsPage();
+  }
+
+  function resetDemoData() {
+    if (!confirm('确定要重置演示数据吗？这将恢复默认用户。')) return;
+    saveAdminMockUsers(DEFAULT_MOCK_USERS);
+    filterUserTable();
+    showToast('演示数据已重置', '🔄');
+  }
+
+  // ════════════════════════════════════════
+  // 通知面板
+  // ════════════════════════════════════════
+  let notifOpen = false;
+  let notifs = [];
+
+  function buildNotifs() {
+    const stats = getGlobalStats();
+    const activities = stats.activities || [];
+    const users = getAdminMockUsers();
+    notifs = [];
+    if (users.length > 1) {
+      notifs.push({ type:'user', title:'新用户登录', desc:'最近有用户活跃', time: activities.find(a=>a.action==='login')?.time || Date.now(), color:'#ff6b35' });
+    }
+    if (stats.chatCount > 0) {
+      notifs.push({ type:'chat', title:'AI 对话活跃', desc:`已有 ${stats.chatCount} 次 AI 对话`, time: Date.now() - 3600000, color:'#7c3aed' });
+    }
+    const saves = countTeamHistoryEntries();
+    if (saves > 0) {
+      notifs.push({ type:'goal', title:'目标规划保存', desc:`累计 ${saves} 次目标保存`, time: Date.now() - 7200000, color:'#16a34a' });
+    }
+    if (notifs.length === 0) {
+      notifs.push({ type:'sys', title:'系统运行正常', desc:'所有服务正常运行中', time: Date.now(), color:'#2563eb' });
+    }
+  }
+
+  function toggleNotifPanel(e) {
+    e.stopPropagation();
+    notifOpen = !notifOpen;
+    const panel = document.getElementById('notifPanel');
+    panel.classList.toggle('show', notifOpen);
+    if (notifOpen) {
+      buildNotifs();
+      renderNotifs();
+      document.getElementById('notifDot').style.display = 'none';
+    }
+  }
+
+  function renderNotifs() {
+    const el = document.getElementById('notifList');
+    if (!notifs.length) {
+      el.innerHTML = '<div style="text-align:center;padding:24px;color:#aaa;font-size:13px;">暂无新通知</div>';
+      return;
+    }
+    el.innerHTML = notifs.map(n => `
+      <div class="notif-item">
+        <div class="notif-dot-big" style="background:${n.color}"></div>
+        <div class="notif-info">
+          <div class="notif-title">${n.title}</div>
+          <div class="notif-desc">${n.desc}</div>
+          <div class="notif-time">${formatActivityTime(n.time)}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function clearNotifs() {
+    notifs = [];
+    renderNotifs();
+    showToast('通知已全部清除', '✅');
+  }
+
+  document.addEventListener('click', (e) => {
+    if (notifOpen && !document.getElementById('notifPanel').contains(e.target) && !document.getElementById('notifBtn').contains(e.target)) {
+      notifOpen = false;
+      document.getElementById('notifPanel').classList.remove('show');
+    }
+  });
+
+  // ════════════════════════════════════════
+  // 顶部搜索
+  // ════════════════════════════════════════
+  function handleTopbarSearch(val) {
+    if (!val.trim()) return;
+    const kw = val.toLowerCase();
+    // 搜索到用户管理
+    const users = getAdminMockUsers();
+    const found = users.find(u => u.username.toLowerCase().includes(kw) || (u.name||'').toLowerCase().includes(kw));
+    if (found) {
+      switchPage('users', document.querySelector('[onclick*=users]'));
+      document.getElementById('userSearchInput').value = val;
+      filterUserTable();
+    }
+  }
+
+  // ════════════════════════════════════════
+  // 公告
+  // ════════════════════════════════════════
+  function openAnnouncement() { document.getElementById('announcementOverlay').classList.add('show'); }
+  function closeAnnouncement() { document.getElementById('announcementOverlay').classList.remove('show'); }
+  function publishAnnouncement() {
+    const title = document.getElementById('annoTitle').value.trim();
+    const content = document.getElementById('annoContent').value.trim();
+    if (!title) { showToast('请填写公告标题', '⚠️'); return; }
+    // 记录到活动日志
+    const stats = getGlobalStats();
+    stats.activities = stats.activities || [];
+    stats.activities.unshift({ action:'goal', detail:'发布公告: ' + title, user:currentUserName, time:Date.now() });
+    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    closeAnnouncement();
+    showToast('公告已发布', '📣');
+    refreshDashboard();
+  }
+
+  // ════════════════════════════════════════
+  // 数据导出
+  // ════════════════════════════════════════
+  function exportData() {
+    const users = getAdminMockUsers();
+    const stats = getGlobalStats();
+    const exportObj = {
+      exportTime: new Date().toISOString(),
+      users: users.map(u => ({ username:u.username, name:u.name, role:u.role, status:u.status, lastLogin:u.lastLogin })),
+      stats: { chatCount: stats.chatCount, activitiesCount: (stats.activities||[]).length },
+    };
+    const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type:'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'shouba_ka_data_' + new Date().toLocaleDateString('zh-CN').replace(/\//g,'-') + '.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('数据已导出', '📤');
+  }
+
+  // ════════════════════════════════════════
+  // 退出
+  // ════════════════════════════════════════
+  function doLogout() {
+    // 用 Toast 通知 + 直接退出，避免 iframe 沙箱中 confirm() 被静默拦截
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_user');
+    sessionStorage.removeItem('auth_token');
+    sessionStorage.removeItem('auth_user');
+    window.location.replace('login.html');
+  }
+
+  // ════════════════════════════════════════
+  // Toast
+  // ════════════════════════════════════════
+  function showToast(msg, icon) {
+    let t = document.getElementById('adminToast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'adminToast';
+      Object.assign(t.style, {
+        position:'fixed', bottom:'30px', left:'50%',
+        transform:'translateX(-50%) translateY(80px)',
+        background:'#1f2937', color:'#fff',
+        padding:'12px 22px', borderRadius:'12px',
+        fontSize:'14px', fontWeight:'600',
+        boxShadow:'0 8px 24px rgba(0,0,0,0.2)',
+        zIndex:'99999', opacity:'0',
+        transition:'all 0.3s ease',
+        display:'flex', alignItems:'center', gap:'8px',
+        whiteSpace:'nowrap',
+      });
+      document.body.appendChild(t);
+    }
+    t.innerHTML = (icon ? `<span style="font-size:16px;">${icon}</span>` : '') + `<span>${msg}</span>`;
+    t.style.opacity = '1';
+    t.style.transform = 'translateX(-50%) translateY(0)';
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => {
+      t.style.opacity = '0';
+      t.style.transform = 'translateX(-50%) translateY(80px)';
+    }, 2200);
+  }
+
+  // ════════════════════════════════════════
+  // 快捷键
+  // ════════════════════════════════════════
+  document.addEventListener('keydown', e => {
+    if (e.altKey) {
+      if (e.key === '1') switchPage('dashboard', document.querySelector('[onclick*=dashboard]'));
+      if (e.key === '2') switchPage('users', document.querySelector('[onclick*=users]'));
+      if (e.key === '3') switchPage('goals', document.querySelector('[onclick*=goals]'));
+      if (e.key === '4') switchPage('reports', document.querySelector('[onclick*=reports]'));
+      if (e.key === 's') switchPage('settings', document.querySelector('[onclick*=settings]'));
+    }
+    if (e.key === 'Escape') {
+      closeUserModal();
+      closeAnnouncement();
+      if (notifOpen) { notifOpen = false; document.getElementById('notifPanel').classList.remove('show'); }
+    }
+  });
+
+  // 初始化设置
+  refreshSettingsPage();
+</script>
+</body>
+</html>

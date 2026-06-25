@@ -1,0 +1,23 @@
+{
+  "name": "shouba-goal-planning",
+  "version": "1.0.0",
+  "description": "瘦吧目标规划 - AI智能顾问",
+  "main": "assets/server.js",
+  "scripts": {
+    "start": "node assets/server.js",
+    "dev": "node assets/server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "ai",
+    "chat",
+    "goal-planning"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "playwright": "^1.61.1"
+  }
+}
