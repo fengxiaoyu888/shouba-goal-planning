@@ -144,7 +144,7 @@
     "lastLogin": null
   },
   {
-    "username": "yujianru",
+    "username": "yujiaru",
     "password": "123456",
     "name": "余嘉如",
     "role": "viewer",
@@ -160,5 +160,68 @@
     "avatar": "👁",
     "status": "active",
     "lastLogin": 1782101767993
+  },
+  {
+    "username": "zhangguijing",
+    "password": "123456",
+    "name": "张贵景",
+    "role": "viewer",
+    "avatar": "👑",
+    "status": "active",
+    "lastLogin": null
+  },
+  {
+    "username": "sunzhongxian",
+    "password": "123456",
+    "name": "孙忠贤",
+    "role": "viewer",
+    "avatar": "👑",
+    "status": "active",
+    "lastLogin": null
+  },
+  {
+    "username": "shenjihong",
+    "password": "123456",
+    "name": "沈继宏",
+    "role": "viewer",
+    "avatar": "👑",
+    "status": "active",
+    "lastLogin": null
+  },
+  {
+    "username": "chenjiaxiang",
+    "password": "123456",
+    "name": "陈家祥",
+    "role": "viewer",
+    "avatar": "👑",
+    "status": "active",
+    "lastLogin": null
+  },
+  {
+    "username": "liliuyan",
+    "password": "123456",
+    "name": "李柳燕",
+    "role": "viewer",
+    "avatar": "👑",
+    "status": "active",
+    "lastLogin": null
+  },
+  {
+    "username": "Sarah",
+    "password": "123456",
+    "name": "欧思炜",
+    "role": "viewer",
+    "avatar": "👑",
+    "status": "active",
+    "lastLogin": null
+  },
+  {
+    "username": "Wendy",
+    "password": "123456",
+    "name": "苏彤",
+    "role": "viewer",
+    "avatar": "👑",
+    "status": "active",
+    "lastLogin": null
   }
 ]
