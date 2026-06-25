@@ -6726,6 +6726,41 @@ function importTeamFromExcel(event) {
         return;
       }
 
+      // ── 检测并跳过合并表头（如"总计""直属""管理"等分组表头行） ──
+      (function detectAndFixMergedHeader() {
+        const rawKeys = Object.keys(allRows[0] || {});
+        const isMerged = rawKeys.some(k => {
+          const s = String(k).trim();
+          return s === '总计' || s === 'Total' || /^\d+\.?\d*$/.test(s);
+        }) && !rawKeys.some(k => String(k).includes('姓名') || String(k).includes('积分'));
+        if (!isMerged) return;
+        // 重新以数组形式读取，用第2行作为真正的列名
+        const rawData = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        const realHeaders = rawData[1] || [];
+        const newRows = [];
+        for (let i = 2; i < rawData.length; i++) {
+          const row = rawData[i];
+          if (!row || row.length === 0) continue;
+          const hasData = row.some(c => c !== '' && c !== undefined && c !== null);
+          if (!hasData) continue;
+          const obj = {};
+          realHeaders.forEach((h, hi) => {
+            const key = h && String(h).trim() ? String(h).trim() : '';
+            if (key) obj[key] = row[hi] !== undefined ? row[hi] : '';
+          });
+          if (Object.keys(obj).length > 0) newRows.push(obj);
+        }
+        if (newRows.length === 0) {
+          showToastSimple('Excel 中没有数据（已跳过合并表头）', '❌');
+          event.target.value = '';
+          return;
+        }
+        allRows.length = 0;
+        newRows.forEach(r => allRows.push(r));
+      })();
+
+      if (allRows.length === 0) return;
+
       // ── 智能列识别：通过关键词匹配来理解每列的含义 ──
       const headerRow = allRows[0];
       const headerKeys = Object.keys(headerRow);
