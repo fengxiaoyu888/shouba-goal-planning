@@ -1178,7 +1178,8 @@
   (function() {
     if (window.location.protocol === 'file:') {
       var search = window.location.search || '';
-      window.location.replace(window.location.origin + '/admin.html' + search);
+      var origin = window.location.origin !== 'null' ? window.location.origin : 'http://localhost:5000';
+      window.location.replace(origin + '/admin.html' + search);
       return;
     }
   })();

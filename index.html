@@ -6420,11 +6420,12 @@ window.addEventListener('load', function() {
     // 保留当前 URL 的查询参数（含登录 token 等）
     const search = window.location.search || '';
     const hash = window.location.hash || '';
+    const origin = window.location.origin !== 'null' ? window.location.origin : 'http://localhost:5000';
     // 尝试连接本地服务器，如果可用则自动跳转
-    var targetUrl = window.location.origin + '/' + window.location.pathname.replace(/\\/g, '/').split('/').pop() + search + hash;
+    var targetUrl = origin + '/' + window.location.pathname.replace(/\\/g, '/').split('/').pop() + search + hash;
     // 如果是 index.html 且没有路径信息，直接用 /index.html
     if (!window.location.pathname || window.location.pathname === '/' || window.location.pathname.indexOf('\\') !== -1) {
-      targetUrl = window.location.origin + '/index.html' + search;
+      targetUrl = origin + '/index.html' + search;
     }
     window.location.replace(targetUrl);
     return; // 后续代码不会执行（页面已跳转）
