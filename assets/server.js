@@ -152,14 +152,89 @@ http.createServer((req, res) => {
     return res.end();
   }
 
-  // ── 用户数据 API ──
+  // ── 用户数据 API（主：jsonbin.io 云端存储，兜底：本地文件）──
   const USERS_FILE = path.join(DIR, 'assets', 'users.json');
+  const JSONBIN_API_KEY = process.env.JSONBIN_API_KEY || '';
+  const JSONBIN_BIN_ID = process.env.JSONBIN_BIN_ID || '';
+
+  function jsonbinRequest(method, apiPath, body) {
+    return new Promise((resolve, reject) => {
+      const opts = {
+        hostname: 'api.jsonbin.io',
+        path: apiPath,
+        method: method,
+        headers: {
+          'X-Master-Key': JSONBIN_API_KEY,
+          'Content-Type': 'application/json',
+          'X-Bin-Versioning': 'false',
+        },
+      };
+      const hreq = https.request(opts, (hres) => {
+        let raw = '';
+        hres.on('data', c => { raw += c; });
+        hres.on('end', () => {
+          try {
+            resolve({ ok: hres.statusCode >= 200 && hres.statusCode < 300, status: hres.statusCode, data: JSON.parse(raw) });
+          } catch(e) {
+            resolve({ ok: false, status: hres.statusCode, data: null });
+          }
+        });
+      });
+      hreq.on('error', reject);
+      if (body) hreq.write(JSON.stringify(body));
+      hreq.end();
+    });
+  }
+
+  async function readUsers() {
+    if (JSONBIN_API_KEY && JSONBIN_BIN_ID) {
+      try {
+        const resp = await jsonbinRequest('GET', `/v3/b/${JSONBIN_BIN_ID}/latest`);
+        if (resp.ok && resp.data && resp.data.record) {
+          console.log('[Users] 从 jsonbin.io 读取成功,', resp.data.record.length, '条记录');
+          return resp.data.record;
+        }
+      } catch(e) { console.error('[Users] jsonbin.io 读取失败:', e.message); }
+    }
+    // 兜底：读本地文件
+    return new Promise((resolve, reject) => {
+      fs.readFile(USERS_FILE, (err, data) => {
+        if (err) return reject(err);
+        try { resolve(JSON.parse(data)); } catch(e) { reject(e); }
+      });
+    });
+  }
+
+  async function writeUsers(users) {
+    if (JSONBIN_API_KEY && JSONBIN_BIN_ID) {
+      try {
+        const resp = await jsonbinRequest('PUT', `/v3/b/${JSONBIN_BIN_ID}`, users);
+        if (resp.ok) {
+          console.log('[Users] 写入 jsonbin.io 成功,', users.length, '条记录');
+          return;
+        }
+        console.error('[Users] jsonbin.io 写入失败, status:', resp.status);
+      } catch(e) { console.error('[Users] jsonbin.io 写入异常:', e.message); }
+    }
+    // 兜底：写本地文件
+    return new Promise((resolve, reject) => {
+      fs.writeFile(USERS_FILE, JSON.stringify(users, null, 2), (err) => {
+        if (err) return reject(err);
+        console.log('[Users] 写入本地文件成功,', users.length, '条记录');
+        resolve();
+      });
+    });
+  }
 
   if (req.method === 'GET' && req.url === '/api/users') {
-    fs.readFile(USERS_FILE, (err, data) => {
-      if (err) { res.writeHead(500); return res.end('Error reading users'); }
+    readUsers().then(users => {
+      const data = JSON.stringify(users);
       res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
       res.end(data);
+    }).catch(err => {
+      console.error('[API] GET /api/users error:', err.message);
+      res.writeHead(500);
+      res.end('Error reading users');
     });
     return;
   }
@@ -167,18 +242,16 @@ http.createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/api/users') {
     let body = '';
     req.on('data', chunk => { body += chunk; });
-    req.on('end', () => {
+    req.on('end', async () => {
       try {
         const users = JSON.parse(body);
         if (!Array.isArray(users)) throw new Error('Invalid format');
-        fs.writeFile(USERS_FILE, JSON.stringify(users, null, 2), (err) => {
-          if (err) { console.error('[API] Error saving users:', err.code, err.message); res.writeHead(500); return res.end('Error saving users'); }
-          console.log('[API] Users saved:', users.length, 'records');
-          res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-          res.end(JSON.stringify({ success: true, count: users.length }));
-        });
+        await writeUsers(users);
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+        res.end(JSON.stringify({ success: true, count: users.length }));
       } catch(e) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
+        console.error('[API] POST /api/users error:', e.message);
+        res.writeHead(400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
         res.end(JSON.stringify({ error: e.message }));
       }
     });

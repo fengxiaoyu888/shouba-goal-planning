@@ -282,7 +282,7 @@
       }
     })();
 
-    // ─── 内置默认账号（完整列表，用于登录验证）───
+    // ─── 内置默认账号（兜底，优先从 /api/users 读取）───
     const DEFAULT_USERS = [
       { username: 'admin',       password: '123456', name: '管理员',   role: 'admin',  avatar: '👑', status: 'active' },
       { username: 'xiaoyu',      password: '123456', name: '晓宇管理', role: 'admin',  avatar: '🔥', status: 'active' },
@@ -298,10 +298,18 @@
       { username: 'liangjiayuan',password: '123456', name: '梁佳媛',   role: 'viewer', avatar: '👑', status: 'active' },
       { username: 'lvqi',        password: '123456', name: '吕奇',     role: 'viewer', avatar: '👑', status: 'active' },
       { username: 'liulongxing', password: '123456', name: '刘龙兴',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'yangxiaoqing', password: '123456', name: '杨小青',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'baidongyang',  password: '123456', name: '白东阳',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'yujianru',    password: '123456', name: '余嘉如',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'yangxiaoqing',password: '123456', name: '杨小青',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'baidongyang', password: '123456', name: '白东阳',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'yujiaru',     password: '123456', name: '余嘉如',   role: 'viewer', avatar: '👑', status: 'active' },
       { username: 'fengxiaoyu',  password: '123456', name: '封晓宇',   role: 'viewer', avatar: '👁', status: 'active' },
+      { username: 'zhangguijing',password: '123456', name: '张贵景',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'sunzhongxian',password: '123456', name: '孙忠贤',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'shenjihong',  password: '123456', name: '沈继宏',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'chenjiaxiang',password: '123456', name: '陈家祥',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'liliuyan',    password: '123456', name: '李柳燕',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'Sarah',       password: '123456', name: '欧思炜',   role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'Wendy',       password: '123456', name: '苏彤',     role: 'viewer', avatar: '👑', status: 'active' },
+      { username: 'guozhicheng', password: '123456', name: '郭致诚',   role: 'viewer', avatar: '👑', status: 'active' },
     ];
 
     function getMockUsers() {
