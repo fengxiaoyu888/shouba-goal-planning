@@ -135,6 +135,25 @@
 <iframe id="editFrame" src="index.html"></iframe>
 
 <script>
+  // 统一为 Cookie 会话写请求附加 CSRF Token。
+  (function installCsrfFetch() {
+    const rawFetch = window.fetch.bind(window);
+    let csrfPromise = null;
+    async function getCsrfToken() {
+      if (!csrfPromise) csrfPromise = rawFetch('/api/csrf', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : Promise.reject(new Error('CSRF Token 获取失败'))).then(data => data.token).catch(error => { csrfPromise = null; throw error; });
+      return csrfPromise;
+    }
+    window.fetch = async function(input, init = {}) {
+      const url = typeof input === 'string' ? input : input.url;
+      const method = String((init && init.method) || (typeof input !== 'string' && input.method) || 'GET').toUpperCase();
+      if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && url && url.startsWith('/api/') && !url.startsWith('/api/login')) {
+        const headers = new Headers((init && init.headers) || (typeof input !== 'string' ? input.headers : undefined));
+        headers.set('X-CSRF-Token', await getCsrfToken());
+        init = { ...init, headers, credentials: 'same-origin' };
+      }
+      return rawFetch(input, init);
+    };
+  })();
   // ─── 路由守卫：统一使用服务端 HttpOnly Cookie，并确认 admin 角色 ───
   let currentEditUser = null;
   (async function authGuard() {

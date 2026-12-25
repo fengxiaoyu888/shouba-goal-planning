@@ -10,6 +10,8 @@ const USERS_FILE = path.join(DIR, 'assets', 'users.json');
 const APP_VERSION = process.env.APP_VERSION || 'local';
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const CSRF_TOKEN_BYTES = 32;
+const BACKUP_RETENTION_DAYS = 7;
 const sessions = new Map();
 const loginAttempts = new Map();
 const accountLocks = new Map();
@@ -19,8 +21,17 @@ const APP_DATA_FILE = path.join(DIR, 'assets', 'app-data.json');
 const APP_DATA_BIN_ID = process.env.JSONBIN_APP_DATA_BIN_ID || '';
 const EDIT_DATA_BIN_ID = process.env.JSONBIN_EDIT_DATA_BIN_ID || '';
 const EDIT_DATA_FILE = path.join(DIR, 'assets', 'edit-data.json');
-let appData = { version: 1, teams: {}, activities: [], announcements: [] };
+let appData = { version: 1, teams: {}, activities: [], announcements: [], metrics: {}, sync: {} };
 let editData = {};
+
+function incrementMetric(name, amount = 1) {
+  if (!appData.metrics || typeof appData.metrics !== 'object') appData.metrics = {};
+  appData.metrics[name] = Number(appData.metrics[name] || 0) + amount;
+}
+
+function markDataSync(storage) {
+  appData.sync = { storage, syncedAt: new Date().toISOString(), version: APP_VERSION };
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -162,24 +173,28 @@ async function loadAppData() {
   if (APP_DATA_BIN_ID && process.env.JSONBIN_API_KEY) {
     try {
       const response = await jsonbinRequest('GET', `/v3/b/${APP_DATA_BIN_ID}/latest`);
-      if (response.ok && response.data && response.data.record && typeof response.data.record === 'object') {
-        appData = { ...appData, ...response.data.record };
+      if (!response.ok || !response.data || !response.data.record || typeof response.data.record !== 'object') {
+        throw new Error(`jsonbin.io 读取失败，状态 ${response.status || 'unknown'}`);
       }
+      appData = { ...appData, ...response.data.record };
     } catch (error) {
       console.error('[AppData] jsonbin.io 读取失败:', error.message);
+      throw Object.assign(new Error('云端应用数据不可用，已停止启动以避免使用过期本地数据'), { statusCode: 503 });
     }
   }
   return appData;
 }
 
 async function saveAppData() {
-  const tempFile = `${APP_DATA_FILE}.tmp`;
-  await fs.promises.writeFile(tempFile, JSON.stringify(appData, null, 2), 'utf8');
-  await fs.promises.rename(tempFile, APP_DATA_FILE);
   if (APP_DATA_BIN_ID && process.env.JSONBIN_API_KEY) {
     const response = await jsonbinRequest('PUT', `/v3/b/${APP_DATA_BIN_ID}`, appData);
     if (!response.ok) throw Object.assign(new Error('云端数据保存失败'), { statusCode: 503 });
+  } else if (process.env.NODE_ENV === 'production' && process.env.REQUIRE_CLOUD_STORAGE === 'true') {
+    throw Object.assign(new Error('生产环境未配置应用云端存储'), { statusCode: 503 });
   }
+  const tempFile = `${APP_DATA_FILE}.tmp`;
+  await fs.promises.writeFile(tempFile, JSON.stringify(appData, null, 2), 'utf8');
+  await fs.promises.rename(tempFile, APP_DATA_FILE);
 }
 
 async function loadEditData() {
@@ -193,19 +208,25 @@ async function loadEditData() {
   if (EDIT_DATA_BIN_ID && process.env.JSONBIN_API_KEY) {
     try {
       const response = await jsonbinRequest('GET', `/v3/b/${EDIT_DATA_BIN_ID}/latest`);
-      if (response.ok && response.data && response.data.record && typeof response.data.record === 'object') editData = response.data.record;
-    } catch (error) { console.error('[EditData] jsonbin.io 读取失败:', error.message); }
+      if (!response.ok || !response.data || !response.data.record || typeof response.data.record !== 'object') throw new Error(`jsonbin.io 读取失败，状态 ${response.status || 'unknown'}`);
+      editData = response.data.record;
+    } catch (error) {
+      console.error('[EditData] jsonbin.io 读取失败:', error.message);
+      throw Object.assign(new Error('云端编辑数据不可用，已停止启动以避免使用过期本地数据'), { statusCode: 503 });
+    }
   }
 }
 
 async function saveEditData() {
-  const tempFile = `${EDIT_DATA_FILE}.tmp`;
-  await fs.promises.writeFile(tempFile, JSON.stringify(editData, null, 2), 'utf8');
-  await fs.promises.rename(tempFile, EDIT_DATA_FILE);
   if (EDIT_DATA_BIN_ID && process.env.JSONBIN_API_KEY) {
     const response = await jsonbinRequest('PUT', `/v3/b/${EDIT_DATA_BIN_ID}`, editData);
     if (!response.ok) throw Object.assign(new Error('编辑内容云端保存失败'), { statusCode: 503 });
+  } else if (process.env.NODE_ENV === 'production' && process.env.REQUIRE_CLOUD_STORAGE === 'true') {
+    throw Object.assign(new Error('生产环境未配置编辑数据云端存储'), { statusCode: 503 });
   }
+  const tempFile = `${EDIT_DATA_FILE}.tmp`;
+  await fs.promises.writeFile(tempFile, JSON.stringify(editData, null, 2), 'utf8');
+  await fs.promises.rename(tempFile, EDIT_DATA_FILE);
 }
 
 function normalizeEditItems(items) {
@@ -229,7 +250,9 @@ async function handleEditData(req, res, session) {
   const body = await readJsonBody(req);
   editData[key] = normalizeEditItems(body.items);
   await saveEditData();
-  addAuditActivity(key, 'edit', '保存编辑模式内容');
+  addAuditActivity(key, 'edit', '保存编辑模式内容', req, { target: key });
+  incrementMetric('editCount');
+  markDataSync(APP_DATA_BIN_ID && process.env.JSONBIN_API_KEY ? 'jsonbin' : 'local');
   await saveAppData();
   return sendJson(res, 200, { success: true, count: editData[key].length });
 }
@@ -252,9 +275,21 @@ function normalizeTeamRecord(input) {
   return record;
 }
 
-function addAuditActivity(username, action, detail) {
-  appData.activities.unshift({ username, action: String(action).slice(0, 40), detail: String(detail || '').slice(0, 300), time: Date.now() });
+function addAuditActivity(operator, action, detail, req, options = {}) {
+  const entry = {
+    operator: String(operator || 'system').slice(0, 80),
+    username: String(operator || 'system').slice(0, 80),
+    action: String(action).slice(0, 40),
+    detail: String(detail || '').slice(0, 300),
+    target: String(options.target || '').slice(0, 120),
+    result: options.result === 'failure' ? 'failure' : 'success',
+    ip: req ? clientIp(req) : 'system',
+    userAgent: req ? String(req.headers['user-agent'] || '').slice(0, 300) : 'system',
+    time: Date.now()
+  };
+  appData.activities.unshift(entry);
   if (appData.activities.length > 500) appData.activities.length = 500;
+  return entry;
 }
 
 async function handleTeamList(req, res, session) {
@@ -269,7 +304,9 @@ async function handleTeamSave(req, res, session) {
   const list = Array.isArray(appData.teams[key]) ? appData.teams[key] : [];
   list.push(record);
   appData.teams[key] = list.slice(-20);
-  addAuditActivity(key, 'goal', '保存了团队架构：' + record.teamLabel);
+  addAuditActivity(key, 'goal', '保存了团队架构：' + record.teamLabel, req, { target: key });
+  incrementMetric('goalSaveCount');
+  markDataSync(APP_DATA_BIN_ID && process.env.JSONBIN_API_KEY ? 'jsonbin' : 'local');
   await saveAppData();
   return sendJson(res, 200, { success: true, team: record, teams: appData.teams[key].slice(-20).reverse() });
 }
@@ -282,10 +319,12 @@ async function handleActivityList(req, res, session) {
 
 async function handleActivityCreate(req, res, session) {
   const body = await readJsonBody(req);
+  const allowedActions = new Set(['chat', 'goal', 'login', 'logout', 'export', 'import', 'announcement', 'backup', 'edit', 'profile', 'account']);
   const action = String(body.action || '').trim();
   const detail = String(body.detail || '').trim();
-  if (!action || action.length > 40) return sendJson(res, 400, { error: '活动类型无效' });
-  addAuditActivity(getUserKey(session), action, detail);
+  if (!allowedActions.has(action) || action.length > 40) return sendJson(res, 400, { error: '活动类型无效' });
+  addAuditActivity(getUserKey(session), action, detail, req, { target: body.target });
+  incrementMetric(`${action}Count`);
   await saveAppData();
   return sendJson(res, 201, { success: true });
 }
@@ -300,7 +339,9 @@ async function handleAnnouncement(req, res, session) {
   const announcement = { id: crypto.randomBytes(8).toString('hex'), title, content, username: getUserKey(session), time: Date.now() };
   appData.announcements.unshift(announcement);
   appData.announcements = appData.announcements.slice(0, 50);
-  addAuditActivity(getUserKey(session), 'announcement', '发布公告：' + title);
+  addAuditActivity(getUserKey(session), 'announcement', '发布公告：' + title, req, { target: announcement.id });
+  incrementMetric('announcementCount');
+  markDataSync(APP_DATA_BIN_ID && process.env.JSONBIN_API_KEY ? 'jsonbin' : 'local');
   await saveAppData();
   return sendJson(res, 200, { success: true, announcement });
 }
@@ -323,8 +364,24 @@ async function migratePlaintextUsers() {
 
 function createSession(user) {
   const sid = crypto.randomBytes(32).toString('base64url');
-  sessions.set(sid, { user: publicUser(user), expiresAt: Date.now() + SESSION_TTL_MS });
+  const csrfToken = crypto.randomBytes(CSRF_TOKEN_BYTES).toString('base64url');
+  sessions.set(sid, { user: publicUser(user), csrfToken, expiresAt: Date.now() + SESSION_TTL_MS });
   return sid;
+}
+
+function getCsrfToken(req) {
+  const session = getSession(req);
+  return session ? session.csrfToken : null;
+}
+
+function requireCsrf(req, res, session) {
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return true;
+  const provided = String(req.headers['x-csrf-token'] || '');
+  if (!session || !provided || !session.csrfToken || provided !== session.csrfToken) {
+    sendJson(res, 403, { error: 'CSRF Token 缺失或无效' });
+    return false;
+  }
+  return true;
 }
 
 function getSession(req) {
@@ -350,6 +407,7 @@ function requireSession(req, res, role) {
     sendJson(res, 403, { error: '没有权限执行此操作' });
     return null;
   }
+  if (!requireCsrf(req, res, session)) return null;
   return session;
 }
 
@@ -393,7 +451,7 @@ function isRateLimited(store, key, max, windowMs) {
 function isSameOriginWrite(req) {
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return true;
   const origin = req.headers.origin || req.headers.referer;
-  if (!origin) return true;
+  if (!origin) return false;
   try {
     return new URL(origin).host === req.headers.host;
   } catch (error) {
@@ -409,6 +467,17 @@ function securityHeaders(req, res) {
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
   if (isSecureRequest(req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+}
+
+async function pruneBackups() {
+  const assetsDir = path.join(DIR, 'assets');
+  const files = await fs.promises.readdir(assetsDir).catch(() => []);
+  const cutoff = Date.now() - BACKUP_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  await Promise.all(files.filter(name => name.startsWith('backup-') && name.endsWith('.json')).map(async name => {
+    const filePath = path.join(assetsDir, name);
+    const stat = await fs.promises.stat(filePath).catch(() => null);
+    if (stat && stat.mtimeMs < cutoff) await fs.promises.unlink(filePath).catch(() => {});
+  }));
 }
 
 function jsonbinRequest(method, apiPath, body) {
@@ -452,13 +521,20 @@ async function writeUsersWithStorage(users) {
   if (apiKey && binId) {
     try {
       const response = await jsonbinRequest('PUT', `/v3/b/${binId}`, users);
-      if (response.ok) return;
+      if (response.ok) return { storage: 'jsonbin' };
       console.error('[Users] jsonbin.io 写入失败, status:', response.status);
+      throw Object.assign(new Error('云端用户数据保存失败'), { statusCode: 503 });
     } catch (error) {
       console.error('[Users] jsonbin.io 写入异常:', error.message);
+      if (error.statusCode) throw error;
+      throw Object.assign(new Error('云端用户数据暂时不可用'), { statusCode: 503 });
     }
   }
+  if (process.env.NODE_ENV === 'production' && process.env.REQUIRE_CLOUD_STORAGE === 'true') {
+    throw Object.assign(new Error('生产环境未配置用户云端存储'), { statusCode: 503 });
+  }
   await writeUsers(users);
+  return { storage: 'local' };
 }
 
 async function handleLogin(req, res) {
@@ -475,12 +551,21 @@ async function handleLogin(req, res) {
   const user = users.find(item => item.username === username);
   if (!user || user.status === 'inactive' || !verifyPassword(password, user.passwordHash)) {
     recordLoginFailure(username, ip);
+    addAuditActivity(username || 'unknown', 'login', '登录失败', req, { target: username, result: 'failure' });
+    await saveAppData().catch(error => console.error('[Audit] 登录失败日志保存失败:', error.message));
     return sendJson(res, 401, { error: '账号或密码错误' });
   }
   clearLoginFailure(username, ip);
   loginAttempts.delete(ip);
   user.lastLogin = Date.now();
-  await writeUsersWithStorage(users);
+  try {
+    await writeUsersWithStorage(users);
+  } catch (error) {
+    addAuditActivity(username, 'login', '登录后更新用户状态失败', req, { target: username, result: 'failure' });
+    throw error;
+  }
+  addAuditActivity(username, 'login', '登录成功', req, { target: username });
+  incrementMetric('loginCount');
   const sid = createSession(user);
   setSessionCookie(res, sid, isSecureRequest(req));
   return sendJson(res, 200, { user: publicUser(user), mustChangePassword: Boolean(user.mustChangePassword) });
@@ -565,7 +650,11 @@ async function handleChat(req, res, session) {
     return sendJson(res, 429, { error: 'AI 请求过于频繁，请稍后再试' });
   }
   const apiKey = process.env.ZHIPU_API_KEY || '';
-  if (!apiKey) return sendJson(res, 503, { error: 'AI 服务尚未配置，请联系管理员' });
+  if (!apiKey) {
+    addAuditActivity(session.user.username, 'chat', 'AI 服务未配置', req, { result: 'failure' });
+    await saveAppData().catch(() => {});
+    return sendJson(res, 503, { error: 'AI 服务尚未配置，请联系管理员' });
+  }
   const body = await readJsonBody(req);
   const userMessage = String(body.message || '').slice(0, 6000);
   const history = Array.isArray(body.history) ? body.history.slice(-20).map(item => ({ role: item.role, content: String(item.content || '').slice(0, 6000) })) : [];
@@ -592,8 +681,16 @@ async function handleChat(req, res, session) {
       }
     });
     proxyRes.on('end', () => {
-      if (proxyRes.statusCode !== 200) sendJson(res, proxyRes.statusCode || 502, { error: 'AI 服务请求失败' });
-      else res.end();
+      if (proxyRes.statusCode !== 200) {
+        addAuditActivity(session.user.username, 'chat', 'AI 服务请求失败', req, { result: 'failure' });
+        saveAppData().catch(() => {});
+        sendJson(res, proxyRes.statusCode || 502, { error: 'AI 服务请求失败' });
+      } else {
+        incrementMetric('chatCount');
+        addAuditActivity(session.user.username, 'chat', '完成 AI 对话', req);
+        saveAppData().catch(() => {});
+        res.end();
+      }
     });
   });
   proxyReq.on('error', error => {
@@ -609,7 +706,7 @@ async function route(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const pathname = url.pathname;
 
-  if (!isSameOriginWrite(req)) return sendJson(res, 403, { error: '跨站请求已拒绝' });
+  if (!isSameOriginWrite(req) && pathname !== '/api/login') return sendJson(res, 403, { error: '跨站请求已拒绝' });
   if (req.method === 'OPTIONS') {
     res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' });
     return res.end();
@@ -619,25 +716,59 @@ async function route(req, res) {
       status: 'ok',
       version: APP_VERSION,
       time: new Date().toISOString(),
-      storage: { local: true, jsonbin: Boolean(process.env.JSONBIN_API_KEY && process.env.JSONBIN_BIN_ID), appData: Boolean(APP_DATA_BIN_ID), editData: Boolean(EDIT_DATA_BIN_ID) },
-      ai: { configured: Boolean(process.env.ZHIPU_API_KEY) }
+      storage: {
+        local: true,
+        jsonbin: Boolean(process.env.JSONBIN_API_KEY && process.env.JSONBIN_BIN_ID),
+        appData: Boolean(APP_DATA_BIN_ID),
+        editData: Boolean(EDIT_DATA_BIN_ID),
+        requireCloud: process.env.REQUIRE_CLOUD_STORAGE === 'true',
+        lastSync: appData.sync || null
+      },
+      ai: { configured: Boolean(process.env.ZHIPU_API_KEY) },
+      metrics: appData.metrics || {}
+    });
+  }
+  if (req.method === 'GET' && pathname === '/api/csrf') {
+    const session = requireSession(req, res);
+    if (!session) return;
+    return sendJson(res, 200, { token: session.csrfToken });
+  }
+  if (req.method === 'GET' && pathname === '/api/stats') {
+    const session = requireSession(req, res, 'admin');
+    if (!session) return;
+    const users = await readUsersWithStorage();
+    const totalUsers = users.length;
+    const activeUsers = users.filter(user => user.status !== 'inactive').length;
+    const teamEntries = Object.values(appData.teams || {}).reduce((sum, list) => sum + (Array.isArray(list) ? list.length : 0), 0);
+    return sendJson(res, 200, {
+      users: { total: totalUsers, active: activeUsers },
+      teams: { saved: teamEntries },
+      metrics: appData.metrics || {},
+      goalCompletionRate: Math.round((Object.keys(appData.teams || {}).filter(key => Array.isArray(appData.teams[key]) && appData.teams[key].length > 0).length / Math.max(totalUsers, 1)) * 100),
+      lastSync: appData.sync || null
     });
   }
   if (req.method === 'GET' && pathname === '/api/backups') {
     const session = requireSession(req, res, 'admin');
     if (!session) return;
     const files = await fs.promises.readdir(path.join(DIR, 'assets')).catch(() => []);
-    const backups = files.filter(name => name.startsWith('backup-') && name.endsWith('.json')).slice(-20);
-    return sendJson(res, 200, { backups });
+    const backups = await Promise.all(files.filter(name => name.startsWith('backup-') && name.endsWith('.json')).slice(-20).map(async name => {
+      const stat = await fs.promises.stat(path.join(DIR, 'assets', name)).catch(() => null);
+      return { name, createdAt: stat ? stat.mtime.toISOString() : null, size: stat ? stat.size : 0 };
+    }));
+    return sendJson(res, 200, { backups, retentionDays: BACKUP_RETENTION_DAYS });
   }
   if (req.method === 'POST' && pathname === '/api/backups') {
     const session = requireSession(req, res, 'admin');
     if (!session) return;
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const backupPath = path.join(DIR, 'assets', `backup-${stamp}.json`);
-    await fs.promises.writeFile(backupPath, JSON.stringify({ createdAt: new Date().toISOString(), appData, editData }, null, 2), 'utf8');
-    addAuditActivity(session.user.username, 'backup', '创建数据备份');
+    const payload = JSON.stringify({ createdAt: new Date().toISOString(), appData, editData }, null, 2);
+    await fs.promises.writeFile(backupPath, payload, 'utf8');
+    addAuditActivity(session.user.username, 'backup', '创建数据备份', req, { target: path.basename(backupPath) });
+    incrementMetric('backupCount');
     await saveAppData();
+    await pruneBackups();
     return sendJson(res, 201, { success: true, file: path.basename(backupPath) });
   }
   if (req.method === 'GET' && pathname === '/ready') {
@@ -657,7 +788,8 @@ async function route(req, res) {
   if (req.method === 'POST' && pathname === '/api/logout') {
     const session = getSession(req);
     if (session) {
-      addAuditActivity(session.user.username, 'logout', '退出登录');
+      if (!requireCsrf(req, res, session)) return;
+      addAuditActivity(session.user.username, 'logout', '退出登录', req, { target: session.user.username });
       sessions.delete(session.sid);
       await saveAppData();
     }
@@ -694,7 +826,11 @@ async function route(req, res) {
   if (req.method === 'POST' && pathname === '/api/profile') {
     const session = requireSession(req, res);
     if (!session) return;
-    return handleProfileUpdate(req, res, session);
+    const result = await handleProfileUpdate(req, res, session);
+    addAuditActivity(session.user.username, 'profile', '更新个人资料', req, { target: session.user.username });
+    incrementMetric('profileUpdateCount');
+    await saveAppData();
+    return result;
   }
   if (req.method === 'POST' && pathname === '/api/account') {
     const session = requireSession(req, res);
@@ -713,6 +849,9 @@ async function route(req, res) {
     if (typeof body.data !== 'string' || !body.filename) return sendJson(res, 400, { error: '缺少导出数据或文件名' });
     const id = crypto.randomBytes(16).toString('hex');
     exportStore.set(id, { data: Buffer.from(body.data, 'base64'), filename: String(body.filename).slice(0, 160), owner: session.user.username, time: Date.now() });
+    addAuditActivity(session.user.username, 'export', '导出团队架构', req, { target: body.filename });
+    incrementMetric('exportCount');
+    await saveAppData();
     return sendJson(res, 200, { id });
   }
   if (req.method === 'GET' && pathname === '/api/export-xlsx') {

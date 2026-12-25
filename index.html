@@ -3073,6 +3073,25 @@
 </div>
 
 <script>
+// 统一为 Cookie 会话写请求附加 CSRF Token。
+(function installCsrfFetch() {
+  const rawFetch = window.fetch.bind(window);
+  let csrfPromise = null;
+  async function getCsrfToken() {
+    if (!csrfPromise) csrfPromise = rawFetch('/api/csrf', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : Promise.reject(new Error('CSRF Token 获取失败'))).then(data => data.token).catch(error => { csrfPromise = null; throw error; });
+    return csrfPromise;
+  }
+  window.fetch = async function(input, init = {}) {
+    const url = typeof input === 'string' ? input : input.url;
+    const method = String((init && init.method) || (typeof input !== 'string' && input.method) || 'GET').toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && url && url.startsWith('/api/') && !url.startsWith('/api/login')) {
+      const headers = new Headers((init && init.headers) || (typeof input !== 'string' ? input.headers : undefined));
+      headers.set('X-CSRF-Token', await getCsrfToken());
+      init = { ...init, headers, credentials: 'same-origin' };
+    }
+    return rawFetch(input, init);
+  };
+})();
 // ============================================================
 // 收入计算器核心逻辑（完全来自新文件）
 // =====================================================
@@ -6428,6 +6447,25 @@ window.addEventListener('load', function() {
 </div>
 
 <script>
+// 统一为 Cookie 会话写请求附加 CSRF Token；登录接口不需要 Token。
+(function installCsrfFetch() {
+  const rawFetch = window.fetch.bind(window);
+  let csrfPromise = null;
+  async function getCsrfToken() {
+    if (!csrfPromise) csrfPromise = rawFetch('/api/csrf', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : Promise.reject(new Error('CSRF Token 获取失败'))).then(data => data.token).catch(error => { csrfPromise = null; throw error; });
+    return csrfPromise;
+  }
+  window.fetch = async function(input, init = {}) {
+    const url = typeof input === 'string' ? input : input.url;
+    const method = String((init && init.method) || (typeof input !== 'string' && input.method) || 'GET').toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && url && url.startsWith('/api/') && !url.startsWith('/api/login')) {
+      const headers = new Headers((init && init.headers) || (typeof input !== 'string' ? input.headers : undefined));
+      headers.set('X-CSRF-Token', await getCsrfToken());
+      init = { ...init, headers, credentials: 'same-origin' };
+    }
+    return rawFetch(input, init);
+  };
+})();
 // ─── file:// 协议检测：自动跳转到本地服务器 ───
 (function() {
   if (window.location.protocol === 'file:') {
@@ -6485,17 +6523,10 @@ async function doViewerLogout() {
 // ─── 全局统计埋点（后台仪表盘 & 报表读取） ───
 const STATS_KEY = 'shouba_global_stats';
 
-function getGlobalStats() {
-  try { return JSON.parse(localStorage.getItem(STATS_KEY)) || { chatCount: 0, goalSaveCount: 0, activities: [] }; }
-  catch(e) { return { chatCount: 0, goalSaveCount: 0, activities: [] }; }
-}
-function saveGlobalStats(s) { localStorage.setItem(STATS_KEY, JSON.stringify(s)); }
+function getGlobalStats() { return { chatCount: 0, goalSaveCount: 0, activities: [] }; }
+function saveGlobalStats() {}
 
 function recordActivity(action, detail) {
-  const s = getGlobalStats();
-  s.activities.unshift({ action, detail, time: Date.now() });
-  if (s.activities.length > 100) s.activities.length = 100;
-  saveGlobalStats(s);
   fetch('/api/activities', {
     method: 'POST', credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
@@ -6503,23 +6534,9 @@ function recordActivity(action, detail) {
   }).catch(() => {});
 }
 
-function trackChat() {
-  const s = getGlobalStats();
-  s.chatCount = (s.chatCount || 0) + 1;
-  recordActivity('chat', '发送了一条 AI 对话');
-  saveGlobalStats(s);
-}
-
-function trackGoalSave() {
-  const s = getGlobalStats();
-  s.goalSaveCount = (s.goalSaveCount || 0) + 1;
-  recordActivity('goal', '保存了团队架构/目标规划');
-  saveGlobalStats(s);
-}
-
-function trackLogin() {
-  recordActivity('login', '登录了系统');
-}
+function trackChat() { recordActivity('chat', '发送了一条 AI 对话'); }
+function trackGoalSave() { recordActivity('goal', '保存了团队架构/目标规划'); }
+function trackLogin() { recordActivity('login', '登录了系统'); }
 
 // ─── 团队架构保存 / 加载 / 历史记录 ───
 const TEAM_HISTORY_KEY = 'shouba_team_history';

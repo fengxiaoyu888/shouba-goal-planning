@@ -271,15 +271,16 @@ curl -X PUT https://api.jsonbin.io/v3/b/<BIN_ID> \
 | `JSONBIN_BIN_ID` | 否 | 空 | 用户数据 Bin ID |
 | `JSONBIN_APP_DATA_BIN_ID` | 否 | 空 | 团队、审计日志、公告的云端 Bin ID |
 | `JSONBIN_EDIT_DATA_BIN_ID` | 否 | 空 | 编辑模式内容的云端 Bin ID |
+| `REQUIRE_CLOUD_STORAGE` | 否 | `false` | 设为 `true` 后生产环境强制要求云端存储，配置缺失或读写失败返回 503 |
 | `APP_VERSION` | 否 | `local` | 健康检查返回的应用版本 |
 
-**降级策略**：jsonbin.io 不可用时自动读写 `assets/users.json`（云端临时文件，重启会丢）。
+**生产策略**：Render 生产环境应设置 `REQUIRE_CLOUD_STORAGE=true`。云端配置缺失、读取失败或写入失败时服务明确返回 503，不再静默回退本地并假装成功。开发环境未开启该开关时，才允许使用本地文件。
 
 ---
 
 ## 八、API 接口说明
 
-所有 API 在 `/api/*` 路径下。写请求默认只接受同源 Origin/Referer，不开放跨域写入；需要会话的接口使用 HttpOnly Cookie。
+所有 API 在 `/api/*` 路径下。写请求只接受同源 Origin/Referer，并要求当前会话的 `X-CSRF-Token`；不开放跨域写入。`GET /api/csrf` 用于获取当前会话 Token。需要会话的接口使用 HttpOnly Cookie。
 
 ### 8.1 用户数据
 
@@ -323,7 +324,7 @@ curl -X PUT https://api.jsonbin.io/v3/b/<BIN_ID> \
 
 - 用户密码仅以 scrypt 加盐哈希形式存储，接口不会返回密码字段。
 - 不在部署文档中公开默认密码；正式环境请由管理员通过安全渠道设置并立即修改初始凭证。
-- 登录使用 HttpOnly、SameSite=Lax Cookie；写请求会校验同源 Origin/Referer。
+- 登录使用 HttpOnly、SameSite=Lax Cookie；写请求会校验同源 Origin/Referer 和 CSRF Token。
 - `/api/users`、`/api/teams`、`/api/activities`、`/api/announcements` 均要求有效会话。
 
 ### 9.2 添加 / 修改用户

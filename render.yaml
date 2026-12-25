@@ -21,3 +21,5 @@ services:
         sync: false
       - key: JSONBIN_BIN_ID
         sync: false
+      - key: REQUIRE_CLOUD_STORAGE
+        value: "true"

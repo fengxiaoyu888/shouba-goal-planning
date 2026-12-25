@@ -374,15 +374,6 @@
         const user = await login(username, password);
         if (remember) localStorage.setItem('saved_username', username);
         else localStorage.removeItem('saved_username');
-        // 记录登录统计
-        try {
-          const STATS_KEY = 'shouba_global_stats';
-          let s = JSON.parse(localStorage.getItem(STATS_KEY) || '{"chatCount":0,"goalSaveCount":0,"activities":[]}');
-          s.activities = s.activities || [];
-          s.activities.unshift({ action:'login', detail:'登录了系统', user: user.name || user.username, time: Date.now() });
-          if (s.activities.length > 100) s.activities.length = 100;
-          localStorage.setItem(STATS_KEY, JSON.stringify(s));
-        } catch(e) {}
         if (user.mustChangePassword) {
           showGlobalError('这是初始密码，请登录后立即到个人设置修改密码。');
         }

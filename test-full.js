@@ -6,11 +6,13 @@ const ROOT = __dirname;
 const BASE = process.env.TEST_BASE || 'http://127.0.0.1:5000';
 let passed = 0;
 let failed = 0;
+let csrfToken = '';
 
 function request(method, route, body, cookie, headers = {}) {
   return new Promise((resolve, reject) => {
     const url = new URL(route, BASE);
     const payload = body === undefined ? null : JSON.stringify(body);
+    const isWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
     const req = http.request({
       hostname: url.hostname,
       port: url.port || 80,
@@ -19,6 +21,7 @@ function request(method, route, body, cookie, headers = {}) {
       headers: {
         ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } : {}),
         ...(cookie ? { Cookie: cookie } : {}),
+        ...(isWrite && route !== '/api/login' ? { Origin: BASE, ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}) } : {}),
         ...headers
       }
     }, res => {
@@ -78,6 +81,15 @@ async function main() {
 
   const login = await request('POST', '/api/login', { username: 'admin', password: '123456' });
   const cookie = (login.headers['set-cookie'] || [])[0]?.split(';')[0];
+  await check('获取 CSRF Token', async () => {
+    const r = await request('GET', '/api/csrf', undefined, cookie);
+    assert(r.status === 200 && r.data.token, `status=${r.status}`);
+    csrfToken = r.data.token;
+  });
+  await check('缺少 CSRF Token 的写请求被拒绝', async () => {
+    const r = await request('POST', '/api/teams', { team: { level1Directors: [], level2Directors: [] } }, cookie, { 'X-CSRF-Token': '' });
+    assert(r.status === 403, `status=${r.status}`);
+  });
   await check('管理员可访问用户接口且不返回密码', async () => {
     const r = await request('GET', '/api/users', undefined, cookie);
     assert(r.status === 200 && Array.isArray(r.data), `status=${r.status}`);
@@ -97,8 +109,12 @@ async function main() {
     assert(listed.status === 200 && listed.data.announcements.some(item => item.title === '测试公告'), 'announcement missing');
   });
   await check('跨站写请求被拒绝', async () => {
-    const r = await request('POST', '/api/activities', { action: 'x', detail: 'x' }, cookie, { Origin: 'https://evil.example' });
+    const r = await request('POST', '/api/activities', { action: 'chat', detail: 'x' }, cookie, { Origin: 'https://evil.example' });
     assert(r.status === 403, `status=${r.status}`);
+  });
+  await check('服务端统计接口可用', async () => {
+    const r = await request('GET', '/api/stats', undefined, cookie);
+    assert(r.status === 200 && r.data.users && r.data.metrics, `status=${r.status}`);
   });
   await check('页面不再使用旧认证实现', async () => {
     for (const name of ['login.html', 'index.html', 'admin.html', 'edit.html']) {

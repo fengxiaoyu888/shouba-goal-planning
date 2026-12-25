@@ -1174,6 +1174,25 @@
 </style>
 
 <script>
+  // 统一为 Cookie 会话写请求附加 CSRF Token。
+  (function installCsrfFetch() {
+    const rawFetch = window.fetch.bind(window);
+    let csrfPromise = null;
+    async function getCsrfToken() {
+      if (!csrfPromise) csrfPromise = rawFetch('/api/csrf', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : Promise.reject(new Error('CSRF Token 获取失败'))).then(data => data.token).catch(error => { csrfPromise = null; throw error; });
+      return csrfPromise;
+    }
+    window.fetch = async function(input, init = {}) {
+      const url = typeof input === 'string' ? input : input.url;
+      const method = String((init && init.method) || (typeof input !== 'string' && input.method) || 'GET').toUpperCase();
+      if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && url && url.startsWith('/api/') && !url.startsWith('/api/login')) {
+        const headers = new Headers((init && init.headers) || (typeof input !== 'string' ? input.headers : undefined));
+        headers.set('X-CSRF-Token', await getCsrfToken());
+        init = { ...init, headers, credentials: 'same-origin' };
+      }
+      return rawFetch(input, init);
+    };
+  })();
   // ─── file:// 协议检测：自动跳转到本地服务器 ───
   (function() {
     if (window.location.protocol === 'file:') {
@@ -1232,9 +1251,15 @@
     }).catch(() => {});
   })();
 
-  function getGlobalStats() {
-    try { return JSON.parse(localStorage.getItem(STATS_KEY)) || { chatCount: 0, goalSaveCount: 0, activities: [] }; }
-    catch(e) { return { chatCount: 0, goalSaveCount: 0, activities: [] }; }
+  function getGlobalStats() { return window.serverStats || { chatCount: 0, goalSaveCount: 0, activities: [] }; }
+  async function loadServerStats() {
+    try {
+      const response = await fetch('/api/stats', { credentials: 'same-origin' });
+      if (!response.ok) return null;
+      const data = await response.json();
+      window.serverStats = { ...data.metrics, chatCount: data.metrics?.chatCount || 0, goalSaveCount: data.metrics?.goalSaveCount || 0 };
+      return data;
+    } catch (error) { return null; }
   }
 
   function getSettings() {
@@ -1479,6 +1504,7 @@
 
   async function refreshDashboard() {
     const users = getAdminMockUsers();
+    const serverStats = await loadServerStats();
     const stats = getGlobalStats();
     const serverActivities = await loadServerActivities();
     if (serverActivities.length) stats.activities = serverActivities;
@@ -1487,15 +1513,15 @@
     document.getElementById('bannerUserCount').textContent = users.length;
     document.getElementById('statUsersChange').textContent = '共 ' + users.length + ' 个账号';
 
-    const activeGoals = countTeamHistoryEntries();
+    const activeGoals = serverStats?.teams?.saved ?? 0;
     document.getElementById('statActiveGoals').textContent = activeGoals;
     document.getElementById('statGoalsChange').textContent = '累计 ' + activeGoals + ' 次保存';
 
-    const chatCount = stats.chatCount || 0;
+    const chatCount = serverStats?.metrics?.chatCount || stats.chatCount || 0;
     document.getElementById('statChatCount').textContent = chatCount.toLocaleString();
     document.getElementById('statChatChange').textContent = '累计对话次数';
 
-    const rate = calcGoalCompletionRate();
+    const rate = serverStats?.goalCompletionRate ?? calcGoalCompletionRate();
     document.getElementById('statGoalRate').textContent = rate + '%';
     document.getElementById('statRateChange').textContent = '已设目标用户占比';
 
@@ -1528,10 +1554,15 @@
     `).join('');
   }
 
-  function refreshSystemStatus() {
-    const used = JSON.stringify(localStorage).length;
+  async function refreshSystemStatus() {
     const el = document.getElementById('storageInfo');
-    if (el) el.textContent = (used / 1024).toFixed(1) + ' KB';
+    try {
+      const response = await fetch('/health', { credentials: 'same-origin' });
+      const health = await response.json();
+      if (el) el.textContent = health.storage?.lastSync?.syncedAt ? '云端同步：' + new Date(health.storage.lastSync.syncedAt).toLocaleString() : (health.storage?.jsonbin ? '云端已配置' : '本地存储');
+    } catch (error) {
+      if (el) el.textContent = '状态获取失败';
+    }
   }
 
   function formatActivityTime(ts) {
