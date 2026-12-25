@@ -380,7 +380,7 @@ function securityHeaders(req, res) {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
   if (isSecureRequest(req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 }
 
@@ -584,7 +584,7 @@ async function route(req, res) {
       status: 'ok',
       version: APP_VERSION,
       time: new Date().toISOString(),
-      storage: { local: true, jsonbin: Boolean(process.env.JSONBIN_API_KEY && process.env.JSONBIN_BIN_ID) },
+      storage: { local: true, jsonbin: Boolean(process.env.JSONBIN_API_KEY && process.env.JSONBIN_BIN_ID), appData: Boolean(APP_DATA_BIN_ID), editData: Boolean(EDIT_DATA_BIN_ID) },
       ai: { configured: Boolean(process.env.ZHIPU_API_KEY) }
     });
   }

@@ -14,6 +14,7 @@ __pycache__/
 .env
 *.secret
 *.key
+# Runtime data files are deployed intentionally but never exposed by the server
 
 # JS/TS bundlers & build outputs
 .next

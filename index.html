@@ -4,8 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>瘦吧KA目标规划</title>
-  <script src="https://cdn.jsdelivr.net/npm/marked@11.0.0/marked.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="/assets/xlsx.full.min.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -6370,14 +6369,6 @@ function calculateMemberProfit(pkg, salesData) {
     </div>
   `;
 }
-
-// 配置marked.js
-marked.setOptions({
-  breaks: true,  // 支持换行符
-  gfm: true,     // GitHub Flavored Markdown
-  headerIds: false,
-  mangle: false
-});
 
 // 初始化会员卡计算器
 window.addEventListener('load', initMemberCardCalculator);
