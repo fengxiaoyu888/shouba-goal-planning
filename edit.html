@@ -185,7 +185,7 @@
         const editData = JSON.parse(saved);
         editData.forEach(item => {
           const el = doc.querySelector(item.selector);
-          if (el) el.innerHTML = item.html;
+          if (el) el.textContent = String(item.text || item.html || '').slice(0, 1000);
         });
       }
 
@@ -229,13 +229,13 @@
         if (selector) {
           editData.push({
             selector: selector,
-            html: el.innerHTML
+            text: el.textContent.slice(0, 1000)
           });
         }
       });
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(editData));
-      showToast('修改已保存！', '💾');
+      showToast('修改已保存（仅本机浏览器）', '💾');
     } catch(e) {
       showToast('保存失败: ' + e.message, '❌');
     }
