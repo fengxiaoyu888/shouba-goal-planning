@@ -706,7 +706,7 @@ async function handleChat(req, res, session) {
   const userMessage = String(body.message || '').slice(0, 6000);
   const history = Array.isArray(body.history) ? body.history.slice(-20).map(item => ({ role: item.role, content: String(item.content || '').slice(0, 6000) })) : [];
   const messages = [
-    { role: 'system', content: '你是“瘦吧AI智能顾问”，专门为瘦吧科技的董事服务商提供咨询。请用简洁、专业、友好的中文回答；不确定的政策细节请明确说明。' },
+    { role: 'system', content: '你是“瘦吧AI智能顾问”，专门为瘦吧科技的董事服务商提供咨询。请用简洁、专业、友好的中文回答；不确定的政策细节请明确说明。当前未接入 WorkBuddy 资料库，请勿声称已查阅该资料库。' },
     ...history,
     { role: 'user', content: userMessage },
   ];
