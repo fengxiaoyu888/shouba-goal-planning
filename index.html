@@ -6471,11 +6471,9 @@ document.addEventListener('click', function(e) {
 })();
 
 // 访客退出登录
-function doViewerLogout() {
-  localStorage.removeItem('auth_token');
-  localStorage.removeItem('auth_user');
-  sessionStorage.removeItem('auth_token');
-  sessionStorage.removeItem('auth_user');
+async function doViewerLogout() {
+  try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) {}
+  localStorage.removeItem('saved_username');
   window.location.replace('login.html');
 }
 
@@ -7156,52 +7154,34 @@ function renameHistoryRecord(index) {
 }
 
 // ─── 个人资料编辑 ───
-const MOCK_USERS_DB_KEY = 'shouba_mock_users_v2';
-
-function getMockUsersDB() {
-  try { return JSON.parse(localStorage.getItem(MOCK_USERS_DB_KEY)) || null; } catch(e) { return null; }
-}
-
-function saveMockUsersDB(db) {
-  localStorage.setItem(MOCK_USERS_DB_KEY, JSON.stringify(db));
-}
-
 function initMockUsersDB() {
-  if (getMockUsersDB()) return;
-  // 初始化默认用户数据库
-  saveMockUsersDB([
-    { username: 'admin',  password: '123456', name: '管理员',   role: 'admin',  avatar: '👑' },
-    { username: 'viewer', password: '000000', name: '访客用户', role: 'viewer', avatar: '👁' },
-  ]);
+  // 用户数据只由服务端管理，保留函数名兼容旧页面调用。
 }
 
+let currentSessionUser = null;
 function getCurrentUser() {
-  const userStr = localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user');
-  if (!userStr) return null;
-  try { return JSON.parse(userStr); } catch(e) { return null; }
+  return currentSessionUser;
+}
+async function loadCurrentSession() {
+  try {
+    const response = await fetch('/api/session', { credentials: 'same-origin' });
+    if (response.ok) {
+      const data = await response.json();
+      currentSessionUser = data.user || null;
+      refreshSettingsUser();
+    }
+  } catch (e) {}
 }
 
-function updateCurrentUserField(field, value) {
-  // 更新内存中的用户信息
-  ['localStorage', 'sessionStorage'].forEach(storage => {
-    const key = storage === 'localStorage' ? 'auth_user' : 'auth_user';
-    const stored = window[storage].getItem(key);
-    if (stored) {
-      try {
-        const user = JSON.parse(stored);
-        user[field] = value;
-        window[storage].setItem(key, JSON.stringify(user));
-      } catch(e) {}
-    }
-  });
-  // 更新 Mock 用户数据库
-  const db = getMockUsersDB();
-  if (db) {
-    const current = getCurrentUser();
-    if (current) {
-      const idx = db.findIndex(u => u.username === current.username);
-      if (idx >= 0) { db[idx][field] = value; saveMockUsersDB(db); }
-    }
+async function updateCurrentUserField(field, value) {
+  if (!currentSessionUser) await loadCurrentSession();
+  if (!currentSessionUser) return;
+  if (field === 'name') {
+    currentSessionUser.name = value;
+    refreshSettingsUser();
+  } else if (field === 'avatar') {
+    currentSessionUser.avatar = value;
+    refreshSettingsUser();
   }
 }
 
@@ -7214,7 +7194,8 @@ function refreshSettingsUser() {
   if (nameEl) nameEl.textContent = user.name || user.username;
 }
 
-function openProfileEdit(type) {
+async function openProfileEdit(type) {
+  await loadCurrentSession();
   initMockUsersDB();
   const overlay = document.getElementById('profileOverlay');
   const titleEl = document.getElementById('profileModalTitle');
@@ -7269,17 +7250,22 @@ function closeProfileEdit() {
   document.getElementById('profileOverlay').classList.remove('show');
 }
 
-function doSaveName() {
+async function doSaveName() {
   const input = document.getElementById('profileNameInput');
   const newName = input.value.trim();
   if (!newName) { input.style.borderColor = '#ff4d4f'; return; }
-  updateCurrentUserField('name', newName);
-  refreshSettingsUser();
-  closeProfileEdit();
-  showToastSimple('姓名已修改为：' + newName, '✅');
+  try {
+    const response = await fetch('/api/profile', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newName }) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) { input.style.borderColor = '#ff4d4f'; return; }
+    currentSessionUser = data.user || currentSessionUser;
+    refreshSettingsUser();
+    closeProfileEdit();
+    showToastSimple('姓名已修改为：' + newName, '✅');
+  } catch (error) { input.style.borderColor = '#ff4d4f'; }
 }
 
-function doSaveAccount() {
+async function doSaveAccount() {
   const errEl = document.getElementById('profileError');
   const newUsername = document.getElementById('profileNewUsername').value.trim();
   const oldPwd = document.getElementById('profileOldPwd').value;
@@ -7294,58 +7280,23 @@ function doSaveAccount() {
     return;
   }
 
-  // 验证旧密码
-  const db = getMockUsersDB();
-  const user = getCurrentUser();
-  if (!db || !user) { errEl.textContent = '用户信息异常'; return; }
-
-  const dbUser = db.find(u => u.username === user.username);
-  if (!dbUser || dbUser.password !== oldPwd) {
-    errEl.textContent = '旧密码错误';
-    return;
+  if (newPwd && newPwd.length < 8) { errEl.textContent = '新密码长度不能少于8位'; return; }
+  try {
+    const response = await fetch('/api/account', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ oldPassword: oldPwd, newPassword: newPwd, newUsername })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) { errEl.textContent = data.error || '账号信息更新失败'; return; }
+    currentSessionUser = data.user || currentSessionUser;
+    refreshSettingsUser();
+    closeProfileEdit();
+    showToastSimple('账号信息已更新', '✅');
+  } catch (error) {
+    errEl.textContent = '网络异常，请稍后重试';
   }
-
-  // 检查新账号是否已存在
-  if (newUsername && newUsername !== user.username) {
-    if (db.find(u => u.username === newUsername)) {
-      errEl.textContent = '该账号已被使用';
-      return;
-    }
-    // 更新数据库名称（先删旧的key对应的history，后续用新key）
-    const oldHistoryKey = getUserHistoryKey();
-    dbUser.username = newUsername;
-    // 迁移历史记录到新用户名下
-    const oldData = localStorage.getItem(oldHistoryKey);
-    if (oldData) {
-      updateCurrentUserField('username', newUsername); // 临时更新以获取新key
-      const newHistoryKey = getUserHistoryKey();
-      localStorage.setItem(newHistoryKey, oldData);
-      localStorage.removeItem(oldHistoryKey);
-    }
-  }
-
-  // 更新密码
-  if (newPwd) {
-    if (newPwd.length < 4) { errEl.textContent = '密码长度不能少于4位'; return; }
-    dbUser.password = newPwd;
-  }
-
-  saveMockUsersDB(db);
-  // 同步到 auth_user
-  ['localStorage', 'sessionStorage'].forEach(storage => {
-    const stored = window[storage].getItem('auth_user');
-    if (stored) {
-      try {
-        const u = JSON.parse(stored);
-        if (newUsername) u.username = newUsername;
-        window[storage].setItem('auth_user', JSON.stringify(u));
-      } catch(e) {}
-    }
-  });
-
-  refreshSettingsUser();
-  closeProfileEdit();
-  showToastSimple('账号信息已更新', '✅');
 }
 
 // ─── 内联编辑姓名（点击设置菜单中的姓名） ───
@@ -7414,9 +7365,12 @@ function closeAvatarPicker() {
   document.getElementById('avatarPicker').classList.remove('show');
 }
 
-function selectAvatar(avatar) {
-  initMockUsersDB();
-  updateCurrentUserField('avatar', avatar);
+async function selectAvatar(avatar) {
+  try {
+    const response = await fetch('/api/profile', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ avatar }) });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok) currentSessionUser = data.user || currentSessionUser;
+  } catch (error) {}
   refreshSettingsUser();
   closeAvatarPicker();
   showToastSimple('头像已更换', '✅');

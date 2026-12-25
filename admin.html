@@ -1194,24 +1194,24 @@
   const SETTINGS_KEY = 'shouba_settings';
 
   const DEFAULT_MOCK_USERS = [
-    { username: 'admin',       password: '123456', name: '管理员',   role: 'admin',  avatar: '👑', status: 'active', lastLogin: Date.now() },
-    { username: 'xiaoyu',      password: '123456', name: '晓宇管理', role: 'admin',  avatar: '🔥', status: 'active', lastLogin: Date.now() },
-    { username: 'liyaxin',     password: '123456', name: '李雅欣',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'niexueer',    password: '123456', name: '聂雪儿',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'wangjing',    password: '123456', name: '王静',     role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'huangyuzi',   password: '123456', name: '黄钰姿',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'chenyanyuan', password: '123456', name: '陈燕缘',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'huangchunliu',password: '123456', name: '黄春柳',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'chenglifang', password: '123456', name: '陈丽芳',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'wangjingping',password: '123456', name: '王景平',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'songdong',    password: '123456', name: '宋冬',     role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'liangjiayuan',password: '123456', name: '梁佳媛',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'lvqi',        password: '123456', name: '吕奇',     role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'liulongxing', password: '123456', name: '刘龙兴',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'yangxiaoqing', password: '123456', name: '杨小青',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'baidongyang',  password: '123456', name: '白东阳',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'yujianru',    password: '123456', name: '余嘉如',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'fengxiaoyu',  password: '123456', name: '封晓宇',   role: 'viewer', avatar: '👁', status: 'active', lastLogin: Date.now() - 259200000 },
+    { username: 'admin',       name: '管理员',   role: 'admin',  avatar: '👑', status: 'active', lastLogin: Date.now() },
+    { username: 'xiaoyu',      name: '晓宇管理', role: 'admin',  avatar: '🔥', status: 'active', lastLogin: Date.now() },
+    { username: 'liyaxin',     name: '李雅欣',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'niexueer',    name: '聂雪儿',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'wangjing',    name: '王静',     role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'huangyuzi',   name: '黄钰姿',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'chenyanyuan', name: '陈燕缘',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'huangchunliu',name: '黄春柳',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'chenglifang', name: '陈丽芳',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'wangjingping',name: '王景平',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'songdong',    name: '宋冬',     role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'liangjiayuan',name: '梁佳媛',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'lvqi',        name: '吕奇',     role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'liulongxing', name: '刘龙兴',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'yangxiaoqing', name: '杨小青',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'baidongyang',  name: '白东阳',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'yujianru',    name: '余嘉如',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
+    { username: 'fengxiaoyu',  name: '封晓宇',   role: 'viewer', avatar: '👁', status: 'active', lastLogin: Date.now() - 259200000 },
   ];
 
   function getAdminMockUsers() {
@@ -1223,44 +1223,32 @@
       return users;
     } catch(e) { return DEFAULT_MOCK_USERS; }
   }
-  function saveAdminMockUsers(db) {
-    localStorage.setItem(MOCK_USERS_DB_KEY, JSON.stringify(db));
-    // 同步到服务器 API（后台修改的账号密码，登录页也能用）
+  async function saveAdminMockUsers(db) {
     try {
-      fetch('/api/users', {
+      const response = await fetch('/api/users', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(db)
-      }).catch(() => {});
-    } catch(e) {}
-  }
-  // 初始化：优先从 API 加载，其次 localStorage，最后默认值
-  (function initAdminUsers() {
-    try {
-      const currentVersion = localStorage.getItem(DB_VERSION_KEY);
-      const raw = localStorage.getItem(MOCK_USERS_DB_KEY);
-      let users = null;
-      if (raw) { try { users = JSON.parse(raw); } catch(e) {} }
-      if (currentVersion !== DB_VERSION ||
-          !Array.isArray(users) ||
-          users.length === 0 ||
-          !users.find(u => u.role === 'admin')) {
-        saveAdminMockUsers(DEFAULT_MOCK_USERS);
-        localStorage.setItem(DB_VERSION_KEY, DB_VERSION);
-      }
-      // 后台异步从 API 同步最新数据
-      fetch('/api/users').then(r => r.ok ? r.json() : null).then(apiUsers => {
-        if (Array.isArray(apiUsers) && apiUsers.length > 0 && apiUsers.find(u => u.role === 'admin')) {
-          saveAdminMockUsers(apiUsers);
-          localStorage.setItem(DB_VERSION_KEY, DB_VERSION);
-          // 刷新当前页面数据
-          filterUserTable();
-        }
-      }).catch(() => {});
-    } catch(e) {
-      saveAdminMockUsers(DEFAULT_MOCK_USERS);
-      try { localStorage.setItem(DB_VERSION_KEY, DB_VERSION); } catch(ex) {}
+        body: JSON.stringify({ users: db })
+      });
+      if (!response.ok) throw new Error('服务器拒绝保存用户数据');
+      const data = await response.json();
+      localStorage.setItem(MOCK_USERS_DB_KEY, JSON.stringify(data.users || db));
+      return data.users || db;
+    } catch (error) {
+      showToast('保存失败：' + error.message, '❌');
+      throw error;
     }
+  }
+  // 初始化：只从服务端读取用户公开信息，不把用户库或密码写入前端。
+  (function initAdminUsers() {
+    fetch('/api/users', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(apiUsers => {
+      if (Array.isArray(apiUsers) && apiUsers.length > 0 && apiUsers.find(u => u.role === 'admin')) {
+        localStorage.setItem(MOCK_USERS_DB_KEY, JSON.stringify(apiUsers));
+        localStorage.setItem(DB_VERSION_KEY, DB_VERSION);
+        filterUserTable();
+      }
+    }).catch(() => {});
   })();
 
   function getGlobalStats() {
@@ -1275,41 +1263,22 @@
   function saveSettings(s) { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); }
 
   // ════════════════════════════════════════
-  // 路由守卫
+  // 路由守卫：服务端校验 HttpOnly Cookie，并确认管理员角色
   // ════════════════════════════════════════
-  (function authGuard() {
-    // 优先从 URL 参数获取登录信息（兼容云部署）
-    const urlParams = new URLSearchParams(window.location.search);
-    const urlToken = urlParams.get('token');
-    const urlUser = urlParams.get('user');
-    const urlRole = urlParams.get('role');
-    const urlAvatar = urlParams.get('avatar');
-
-    const token = urlToken || localStorage.getItem('auth_token') || sessionStorage.getItem('auth_token');
-
-    // 无 token 但也没有 URL 参数时，跳转到登录页
-    if (!token && !urlToken) { window.location.href = 'login.html'; return; }
-
-    // 如果通过 URL 参数登录，保存到 storage
-    if (urlToken) {
-      const storage = (urlParams.get('remember') === '1') ? localStorage : sessionStorage;
-      storage.setItem('auth_token', urlToken);
-      const userInfo = { username: urlUser || 'admin', name: urlUser || '管理员', role: urlRole || 'admin', avatar: urlAvatar || '👑' };
-      storage.setItem('auth_user', JSON.stringify(userInfo));
-      // 清除 URL 参数，避免暴露
-      window.history.replaceState({}, '', 'admin.html');
-    }
-
-    const userStr = localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user');
-    if (userStr) {
-      try {
-        const user = JSON.parse(userStr);
-        document.getElementById('topbarUsername').textContent = user.name || user.username;
-        document.getElementById('topbarRole').textContent = user.role || '';
-        document.getElementById('userAvatar').textContent = user.avatar || '👤';
-        currentUserName = user.name || user.username;
-        currentUserRole = user.role;
-      } catch(e) {}
+  (async function authGuard() {
+    try {
+      const response = await fetch('/api/session', { credentials: 'same-origin' });
+      if (!response.ok) { window.location.replace('login.html'); return; }
+      const data = await response.json();
+      const user = data.user;
+      if (!user || user.role !== 'admin') { window.location.replace('index.html'); return; }
+      document.getElementById('topbarUsername').textContent = user.name || user.username;
+      document.getElementById('topbarRole').textContent = user.role || '';
+      document.getElementById('userAvatar').textContent = user.avatar || '👤';
+      currentUserName = user.name || user.username;
+      currentUserRole = user.role;
+    } catch (e) {
+      window.location.replace('login.html');
     }
   })();
 
@@ -1758,7 +1727,7 @@
     if (!newUsername) { errEl.textContent = '账号不能为空'; return; }
     if (newUsername.length < 2) { errEl.textContent = '账号至少2个字符'; return; }
     if (!isEdit && !password) { errEl.textContent = '密码不能为空'; return; }
-    if (!isEdit && password.length < 4) { errEl.textContent = '密码至少4位'; return; }
+    if (!isEdit && password.length < 8) { errEl.textContent = '密码至少8位'; return; }
     if (!name) { errEl.textContent = '姓名不能为空'; return; }
 
     if (isEdit) {
@@ -1778,25 +1747,27 @@
       users.push({ username: newUsername, password, name, role, avatar, status, lastLogin: null });
     }
 
-    saveAdminMockUsers(users);
-    closeUserModal();
-    filterUserTable();
-    refreshDashboard();
-    showToast(isEdit ? '用户信息已更新' : '用户已创建', isEdit ? '✏️' : '✅');
+    saveAdminMockUsers(users).then(() => {
+      closeUserModal();
+      filterUserTable();
+      refreshDashboard();
+      showToast(isEdit ? '用户信息已更新' : '用户已创建', isEdit ? '✏️' : '✅');
+    }).catch(() => {});
   }
 
   function deleteUser(index) {
     const users = getAdminMockUsers();
     if (index < 0 || index >= users.length) return;
     const user = users[index];
-    const currentUser = JSON.parse(localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user') || '{}');
+    const currentUser = { username: currentUserName };
     if (user.username === currentUser.username) { showToast('不能删除当前登录的账号', '⚠️'); return; }
     if (!confirm('确定要删除用户「' + (user.name||user.username) + '」吗？')) return;
     users.splice(index, 1);
-    saveAdminMockUsers(users);
-    filterUserTable();
-    refreshDashboard();
-    showToast('用户已删除', '🗑️');
+    saveAdminMockUsers(users).then(() => {
+      filterUserTable();
+      refreshDashboard();
+      showToast('用户已删除', '🗑️');
+    }).catch(() => {});
   }
 
   // ════════════════════════════════════════
@@ -2115,12 +2086,9 @@
   // ════════════════════════════════════════
   // 退出
   // ════════════════════════════════════════
-  function doLogout() {
-    // 用 Toast 通知 + 直接退出，避免 iframe 沙箱中 confirm() 被静默拦截
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('auth_user');
-    sessionStorage.removeItem('auth_token');
-    sessionStorage.removeItem('auth_user');
+  async function doLogout() {
+    try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) {}
+    localStorage.removeItem('saved_username');
     window.location.replace('login.html');
   }
 

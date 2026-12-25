@@ -282,76 +282,13 @@
       }
     })();
 
-    // ─── 内置默认账号（兜底，优先从 /api/users 读取）───
-    const DEFAULT_USERS = [
-      { username: 'admin',       password: '123456', name: '管理员',   role: 'admin',  avatar: '👑', status: 'active' },
-      { username: 'xiaoyu',      password: '123456', name: '晓宇管理', role: 'admin',  avatar: '🔥', status: 'active' },
-      { username: 'liyaxin',     password: '123456', name: '李雅欣',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'niexueer',    password: '123456', name: '聂雪儿',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'wangjing',    password: '123456', name: '王静',     role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'huangyuzi',   password: '123456', name: '黄钰姿',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'chenyanyuan', password: '123456', name: '陈燕缘',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'huangchunliu',password: '123456', name: '黄春柳',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'chenglifang', password: '123456', name: '陈丽芳',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'wangjingping',password: '123456', name: '王景平',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'songdong',    password: '123456', name: '宋冬',     role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'liangjiayuan',password: '123456', name: '梁佳媛',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'lvqi',        password: '123456', name: '吕奇',     role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'liulongxing', password: '123456', name: '刘龙兴',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'yangxiaoqing',password: '123456', name: '杨小青',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'baidongyang', password: '123456', name: '白东阳',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'yujiaru',     password: '123456', name: '余嘉如',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'fengxiaoyu',  password: '123456', name: '封晓宇',   role: 'viewer', avatar: '👁', status: 'active' },
-      { username: 'zhangguijing',password: '123456', name: '张贵景',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'sunzhongxian',password: '123456', name: '孙忠贤',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'shenjihong',  password: '123456', name: '沈继宏',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'chenjiaxiang',password: '123456', name: '陈家祥',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'liliuyan',    password: '123456', name: '李柳燕',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'Sarah',       password: '123456', name: '欧思炜',   role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'Wendy',       password: '123456', name: '苏彤',     role: 'viewer', avatar: '👑', status: 'active' },
-      { username: 'guozhicheng', password: '123456', name: '郭致诚',   role: 'viewer', avatar: '👑', status: 'active' },
-    ];
+    // 登录状态由服务端 HttpOnly Cookie 管理，前端不保存账号库、密码或可伪造 Token。
 
-    function getMockUsers() {
-      try {
-        const raw = localStorage.getItem('shouba_mock_users_v2');
-        if (!raw) return DEFAULT_USERS;
-        const users = JSON.parse(raw);
-        if (!Array.isArray(users) || users.length === 0) return DEFAULT_USERS;
-        return users;
-      } catch(e) {
-        return DEFAULT_USERS;
-      }
-    }
-
-    // ─── 异步获取最新用户数据（优先 API，其次 localStorage，最后 DEFAULT_USERS）───
-    let cachedServerUsers = null;
-    async function fetchServerUsers() {
-      if (cachedServerUsers) return cachedServerUsers;
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 3000); // 3秒超时
-        const resp = await fetch('/api/users', { signal: controller.signal });
-        clearTimeout(timeoutId);
-        if (resp.ok) {
-          const users = await resp.json();
-          if (Array.isArray(users) && users.length > 0) {
-            cachedServerUsers = users;
-            // 同步到 localStorage
-            localStorage.setItem('shouba_mock_users_v2', JSON.stringify(users));
-            return users;
-          }
-        }
-      } catch(e) {}
-      return null;
-    }
-
-    async function getAllUsersForLogin() {
-      // 优先尝试从服务器 API 获取
-      const serverUsers = await fetchServerUsers();
-      if (serverUsers) return serverUsers;
-      // 其次从 localStorage
-      return getMockUsers();
+    async function getCurrentSession() {
+      const response = await fetch('/api/session', { credentials: 'same-origin' });
+      if (!response.ok) return null;
+      const data = await response.json();
+      return data.user || null;
     }
 
     // ─── 工具函数 ───
@@ -391,38 +328,16 @@
       }
     }
 
-    // ─── Mock 登录 API（模拟网络延迟）───
-    function mockLogin(username, password) {
-      return new Promise(async (resolve, reject) => {
-        try {
-          const users = await getAllUsersForLogin();
-          const user = users.find(
-            u => u.username === username && u.password === password
-          );
-          if (user) {
-            resolve({
-              token: 'mock_token_' + btoa(username + ':' + Date.now()),
-              user: { username: user.username, name: user.name, role: user.role, avatar: user.avatar }
-            });
-          } else {
-            reject(new Error('账号或密码错误'));
-          }
-        } catch(e) {
-          // 兜底用本地 DEFAULT_USERS
-          const user = DEFAULT_USERS.find(
-            u => u.username === username && u.password === password
-          );
-          if (user) {
-            resolve({
-              token: 'mock_token_' + btoa(username + ':' + Date.now()),
-              user: { username: user.username, name: user.name, role: user.role, avatar: user.avatar }
-            });
-          } else {
-            reject(new Error('账号或密码错误'));
-          }
-        }
-        setTimeout(() => {}, 0); // keep async context
+    async function login(username, password) {
+      const response = await fetch('/api/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
       });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || '登录失败，请重试');
+      return data.user;
     }
 
     // ─── 表单提交 ───
@@ -431,7 +346,7 @@
       hideGlobalError();
 
       const username = document.getElementById('username').value.trim();
-      const password = document.getElementById('password').value.trim();
+      const password = document.getElementById('password').value;
       const remember = document.getElementById('rememberMe').checked;
 
       // 前端非空验证
@@ -456,55 +371,19 @@
 
       setLoading(true);
       try {
-        const result = await mockLogin(username, password);
-        // 存储 Token 和用户信息
-        const storage = remember ? localStorage : sessionStorage;
-        storage.setItem('auth_token', result.token);
-        storage.setItem('auth_user', JSON.stringify(result.user));
+        const user = await login(username, password);
         if (remember) localStorage.setItem('saved_username', username);
+        else localStorage.removeItem('saved_username');
         // 记录登录统计
         try {
           const STATS_KEY = 'shouba_global_stats';
           let s = JSON.parse(localStorage.getItem(STATS_KEY) || '{"chatCount":0,"goalSaveCount":0,"activities":[]}');
           s.activities = s.activities || [];
-          s.activities.unshift({ action:'login', detail:'登录了系统', user: result.user.name || result.user.username, time: Date.now() });
+          s.activities.unshift({ action:'login', detail:'登录了系统', user: user.name || user.username, time: Date.now() });
           if (s.activities.length > 100) s.activities.length = 100;
           localStorage.setItem(STATS_KEY, JSON.stringify(s));
         } catch(e) {}
-        // 更新用户数据库中的最后登录时间，并同步到服务器
-        try {
-          const MOCK_USERS_DB_KEY = 'shouba_mock_users_v2';
-          let users = JSON.parse(localStorage.getItem(MOCK_USERS_DB_KEY)) || [];
-          const idx = users.findIndex(u => u.username === result.user.username);
-          if (idx >= 0) {
-            users[idx].lastLogin = Date.now();
-            localStorage.setItem(MOCK_USERS_DB_KEY, JSON.stringify(users));
-            // 同步到服务器 API，确保后台用户管理列表显示最新登录时间
-            fetch('/api/users', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(users)
-            }).catch(() => {});
-          }
-        } catch(e) {}
-        // 根据角色跳转不同页面（通过 URL 参数传递登录信息，兼容云部署）
-        function getBaseUrl() {
-          return '';
-        }
-        const baseUrl = getBaseUrl();
-        const rememberFlag = remember ? '1' : '0';
-        const params = new URLSearchParams({
-          token: result.token,
-          user: result.user.username,
-          role: result.user.role,
-          avatar: result.user.avatar,
-          remember: rememberFlag
-        });
-        if (result.user.role === 'admin') {
-          window.location.href = baseUrl + 'admin.html?' + params.toString();
-        } else {
-          window.location.href = baseUrl + 'index.html?' + params.toString();
-        }
+        window.location.href = user.role === 'admin' ? 'admin.html' : 'index.html';
         setLoading(false); // 跳转前恢复按钮（如果跳转失败）
       } catch (err) {
         showGlobalError(err.message || '登录失败，请重试');
@@ -535,32 +414,12 @@
       document.getElementById('rememberMe').checked = true;
     }
 
-    // ─── 已登录则直接跳转（根据角色） ───
-    (function checkAlreadyLogin() {
-      const token = localStorage.getItem('auth_token') || sessionStorage.getItem('auth_token');
-      if (!token) return;
-      const userStr = localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user');
-      let role = '', username = '';
-      try { const u = JSON.parse(userStr); role = u.role; username = u.username; } catch(e) {}
-      // 更新最后登录时间，并同步到服务器
+    // ─── 已登录则直接跳转（状态由 HttpOnly Cookie 校验）───
+    (async function checkAlreadyLogin() {
       try {
-        const MOCK_USERS_DB_KEY = 'shouba_mock_users_v2';
-        let users = JSON.parse(localStorage.getItem(MOCK_USERS_DB_KEY)) || [];
-        const idx = users.findIndex(u => u.username === username);
-        if (idx >= 0) {
-          users[idx].lastLogin = Date.now();
-          localStorage.setItem(MOCK_USERS_DB_KEY, JSON.stringify(users));
-          // 同步到服务器 API
-          fetch('/api/users', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(users)
-          }).catch(() => {});
-        }
-      } catch(e) {}
-      const baseUrl2 = '';
-      if (role === 'admin') window.location.href = baseUrl2 + 'admin.html?' + new URLSearchParams({ token, user: username, role }).toString();
-      else window.location.href = baseUrl2 + 'index.html?' + new URLSearchParams({ token, user: username, role }).toString();
+        const user = await getCurrentSession();
+        if (user) window.location.href = user.role === 'admin' ? 'admin.html' : 'index.html';
+      } catch (e) {}
     })();
   </script>
 </body>

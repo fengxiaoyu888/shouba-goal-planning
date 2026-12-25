@@ -1,236 +1,236 @@
 [
   {
     "username": "admin",
-    "password": "123456",
     "name": "管理员",
     "role": "admin",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": 1782360967993
+    "lastLogin": 1798191746804,
+    "passwordHash": "scrypt$16384$8$1$363eb3634c3118990e7e3407c6024269$ea3106322747bddb557326c834c26fa5b5340cc89e79addaf3296cb5819116fff8e2feb507ac401cc8881a0628d023332da2d8add0f7b9b8282671e925d63c03"
   },
   {
     "username": "xiaoyu",
-    "password": "123456",
     "name": "晓宇管理",
     "role": "admin",
     "avatar": "🔥",
     "status": "active",
-    "lastLogin": 1782360978574
+    "lastLogin": 1782360978574,
+    "passwordHash": "scrypt$16384$8$1$baa2b33550b589e8885a62ecc0673abc$27d646aa563199ff2c63a4c0feed73c0b2c4cb7fa7771a00f0bbc47330ca767e39267cdfe35cdf24017471c365d2e4f885d84df3e020d8d379ffd14772ec3db7"
   },
   {
     "username": "liyaxin",
-    "password": "123456",
     "name": "李雅欣",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$b4fccec776d63e5cf7003a3c944d9afc$6a3da5159978dfe30510079ac8caf11881c6bd393924164be738c09782b5fca9b5a1d3c3cf7bbd263f258032d36f0fad7a32f01c9ad39c5f8a6f779d12b18886"
   },
   {
     "username": "niexueer",
-    "password": "123456",
     "name": "聂雪儿",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$f12d85fe6935a9e0ff9137fdd9db02e5$feb57865c85c0b7b4171a3b592d2a6b180503f0d10117ce2667753cb4454e5e27629d5c1b3e8ae321533b04aaac08d07fd2fcf027ead1cb6fe9ebac6b1b48523"
   },
   {
     "username": "wangjing",
-    "password": "123456",
     "name": "王静",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$604eeb1ca44f014b1aab05eab0cf5de6$f019504891888784b529666c40487ae2e75fe3ce15721ca306d9625756637d060240a1ad468d211a93bc507fbd093644abcf8421bb8a8fdffac429b9d9411802"
   },
   {
     "username": "huangyuzi",
-    "password": "123456",
     "name": "黄钰姿",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$28c2bbc53a4f16179e6f2fee76d03420$ca00297593b5aedc9aa4dfe4b0855d398f69dc6ac72e10cc5618a53659ec269c00d1b75625ccb6e2de1450f1bc5314cddc8c49c79bc7a0074b0b2bc87e2f9922"
   },
   {
     "username": "chenyanyuan",
-    "password": "123456",
     "name": "陈燕缘",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$0c30ada92a98e329aac4fb93f817461d$5414bc5545a3ccc103fe93beae134dbc6a03a1c460391b25775e5d1a3e4b2a39bc11c4513e0095ad56e4c3e7c7e72ad608789d2600ce19ce171cccc6ca10ea29"
   },
   {
     "username": "huangchunliu",
-    "password": "123456",
     "name": "黄春柳",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$192bf2905315f5c01a3c8a4341a072e6$dc8f017b501957aa95d5dcf8e866931ef2c52d7c500995218e5478f3c033350af3a54748220591e2942edb7929f09ec372275395e2f3848966298b4f82604e5c"
   },
   {
     "username": "chenglifang",
-    "password": "123456",
     "name": "陈丽芳",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$472c8c0e5de341b77c09923e11932e7f$7cd6216c9a844dd9bf084bdb7ff936e42720cffcc087f0c0507c1d72ad5ad0b5cd3ec5b4ebd9f22c4d84e18616831d45520f96f3f819569c1340b8ff924243b8"
   },
   {
     "username": "wangjingping",
-    "password": "123456",
     "name": "王景平",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$35aac0c928c814545c25437ad0064347$ad4c83e5f770a4965bdaa59b31edd661b77861d6608da74c0f858e392040452fb68b2ed4686a22b274cdffdfde2118b8093374a3ac6621f5fd5d9d9c2375ba4e"
   },
   {
     "username": "songdong",
-    "password": "123456",
     "name": "宋冬",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$155c003cbc0e9de93b3121c9eed2c6a1$d05c3dcc53a687623d3e914221227ec9dd8cc0f85cff580c0dc6adc04706edf39295288e8091962bda2032fa82c43b32278213b8f222b11e87c39d9eb0d56db0"
   },
   {
     "username": "liangjiayuan",
-    "password": "123456",
     "name": "梁佳媛",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$a7a7b893df838c697e048b0a74137a8a$34524b72442697b5d7fa3610f2bc2b901e9eb1c26691468fa99853c0ac9bac8fc49b6ddf48b6020480482c7a768120b56e071e777dc50af90591201dd33a905c"
   },
   {
     "username": "lvqi",
-    "password": "123456",
     "name": "吕奇",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$f58b8b51ff2ef9da8d43b31f408be337$9bd48edcc72073c7e4c0ddaf18eec10830b5d201c480f34366c9c7081a1a5c910d3ec7b9c5c6570795ebd59d521860b76e7d524f1214d613a6c17dccf266891a"
   },
   {
     "username": "liulongxing",
-    "password": "123456",
     "name": "刘龙兴",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$6f03d2e703328c587ea3b3f4a840c2e9$b6f880fe40d6eb07ef2a5421fce78862b17997ea9f7076f48c40c40fee92b541d6342a4119deb41735aeb4ffc73d403df42b16004dda27fdde4490b0b49dee21"
   },
   {
     "username": "yangxiaoqing",
-    "password": "123456",
     "name": "杨小青",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$edd73993213bea00e0c89a7fc9de334d$ac7071ae65a13ce33a2aacc57b82907cb4362d7bf775222473580f5496eb01c0054bf0e4b496c031e4ac3dcc83d4d296ca4be1a998566f61fabab1e4d3e4a432"
   },
   {
     "username": "baidongyang",
-    "password": "123456",
     "name": "白东阳",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$7cbc85e06c493e19c82c3bc9302a6ac2$9ddac4379e667bf58d837c8959a15c8464fa5db892490f9f8f16f4a308254562d77ea4639d4172b79bf7fc89997226c96c3f5bc78a36870d4fef3d515df57289"
   },
   {
     "username": "yujiaru",
-    "password": "123456",
     "name": "余嘉如",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$29a1c21c8bb2ce91f6e24152a9362681$1b5acc0beb5fcdfa41f0b3d6141fe289d41df61ab38d3546eac1082040a107325518b1fe6ab8b21ecf3bfcc520d8684413d68a471ce1e5d4a6456827685adb0b"
   },
   {
     "username": "fengxiaoyu",
-    "password": "123456",
     "name": "封晓宇",
     "role": "viewer",
     "avatar": "👁",
     "status": "active",
-    "lastLogin": 1782101767993
+    "lastLogin": 1782101767993,
+    "passwordHash": "scrypt$16384$8$1$1816201f68624044a86e097d703dd57d$e350ba4b7b33b3ff970013d33f27f96c08efbecd01dc2f7ffb6b626c4ea5fe5e310d0a9f6553c863473b50d531b82fe8910f1f3669b38b3b40457e2a6990d211"
   },
   {
     "username": "zhangguijing",
-    "password": "123456",
     "name": "张贵景",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$0389a418bc23ba54b669e3f51d241287$68603e04bcf1fccf1ffb2d6060f04ee6f7df8d069601b5b9e883cabdb6081e2e46f83be4f750fe22a3b10275f84de101690814a15ddfa033b215c9dee6a5cc33"
   },
   {
     "username": "sunzhongxian",
-    "password": "123456",
     "name": "孙忠贤",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$1f030e43f17b9751654b45d10a946d90$7a49ed4bc63c42265c11452e4a2b1635e6333085143b45beeb05b57e371a437df9ea2ed80d486bdb93c44d95213dfca9e055cfbbac917020b01a93d4ca74a807"
   },
   {
     "username": "shenjihong",
-    "password": "123456",
     "name": "沈继宏",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$3d13ffe9910b20c7b96b8f4eb690540c$c4bc524d5c91d08b18aca1d6252d88225a3fc188e3dce11b2d0769d9e3372d2339304b48f1d6def088046076661ad26d23df0d2e150e79b67b64067a9e26e0c4"
   },
   {
     "username": "chenjiaxiang",
-    "password": "123456",
     "name": "陈家祥",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$24e029e6936d51a40e3557ee7b96cbb7$3896599b51c8ae1ce5930c4136d5d50deb777a5ee1dbf2d8638b7055b2108ba5aa59b3f7248d38977033b8ac08571fe406aa60ecadda90978df645605df28709"
   },
   {
     "username": "liliuyan",
-    "password": "123456",
     "name": "李柳燕",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$b414382d253e0393fd04f82a83d490f7$de430ac7cbe15972988eeb828c5aadd60da69fec4b8e579f4b9d6b2aa45f351710440aaab166e4800c7e21ae3688a5d4f365f678c25be633ce7c3d78defc0e64"
   },
   {
     "username": "Sarah",
-    "password": "123456",
     "name": "欧思炜",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$fab0c38c9f96faf25074ac165261003b$b2638b406eef972f271899315de3fae125a2c06176b772cb234bc04795bc8549368e58104b65b921f05c1a566b5ba2cce536362461aa4df9eee36b6ce6694885"
   },
   {
     "username": "Wendy",
-    "password": "123456",
     "name": "苏彤",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$828fb1accb44f05020b0fa55963b841f$cfc8a8a2158bd78be42afdae6aab41275aba3dc4cec93f06e00c49305be60f1aff64f0958c0e0cf5743cb8199826f3ad80f5b61e8956b3b1af3caba7447584e9"
   },
   {
     "username": "guozhicheng",
-    "password": "123456",
     "name": "郭致诚",
     "role": "viewer",
     "avatar": "👑",
     "status": "active",
-    "lastLogin": null
+    "lastLogin": null,
+    "passwordHash": "scrypt$16384$8$1$8c8116a7fefa4e1c956d90d288c508b9$1e279597b82000f239342c27915a8da05c57883dab956406446be195c03664c96ea1f437f5bed1abfeebea792e5fc28efd1a35217df6f0b6a779aa717b204703"
   }
 ]
