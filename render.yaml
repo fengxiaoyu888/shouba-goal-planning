@@ -17,6 +17,12 @@ services:
         sync: false
       - key: ZHIPU_API_KEY
         sync: false
+      - key: IMA_OPENAPI_CLIENTID
+        sync: false
+      - key: IMA_OPENAPI_APIKEY
+        sync: false
+      - key: IMA_KNOWLEDGE_BASE_ID
+        value: ima_kb_APmJsoTT
       - key: JSONBIN_API_KEY
         sync: false
       - key: JSONBIN_BIN_ID

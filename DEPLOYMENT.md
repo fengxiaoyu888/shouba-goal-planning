@@ -12,7 +12,7 @@
 
 - **目标规划计算器**（积分、补贴、级别评定）
 - **团队架构管理**（Excel 导入 / 团队树）
-- **AI 智能顾问**（智谱 GLM 流式对话）
+- **AI 智能顾问**（IMA 知识库检索 + 智谱 GLM 流式对话）
 - **多用户后台管理**（账号、HttpOnly Cookie 登录、角色权限、审计日志、公告）
 - **Excel 导入导出**（团队架构、目标规划报表）
 
@@ -35,7 +35,7 @@
 | 持久化 | 生产环境强制 JSONBin（用户 / 应用 / 编辑数据）+ 本地文件开发兜底 |
 | Session | 生产环境强制 Upstash Redis REST 持久化，开发环境可用内存缓存 |
 | 部署平台 | Render（推荐）/ 任意 Node.js 主机 |
-| 外部服务 | 智谱 GLM-4-Flash（AI 对话）、JSONBin、Upstash Redis |
+| 外部服务 | 智谱 GLM-4-Flash（AI 对话）、IMA 知识库、JSONBin、Upstash Redis |
 
 **特点**：零框架、零构建步骤；生产环境必须配置云存储与持久化 Session，避免多实例和重启导致数据或会话丢失。
 
@@ -289,6 +289,9 @@ curl -X PUT https://api.jsonbin.io/v3/b/<BIN_ID> \
 | `UPSTASH_REDIS_REST_URL` | 是（生产） | 空 | Upstash Redis REST 地址，用于跨实例 Session |
 | `UPSTASH_REDIS_REST_TOKEN` | 是（生产） | 空 | Upstash Redis REST Token，仅放在 Render 环境变量 |
 | `REQUIRE_PERSISTENT_SESSION` | 否 | `false` | 设为 `true` 后未配置 Redis 时服务拒绝启动或返回 503 |
+| `IMA_OPENAPI_CLIENTID` | 是（启用知识库问答时） | 空 | IMA OpenAPI Client ID，仅放在 Render 环境变量 |
+| `IMA_OPENAPI_APIKEY` | 是（启用知识库问答时） | 空 | IMA OpenAPI API Key，仅放在 Render 环境变量 |
+| `IMA_KNOWLEDGE_BASE_ID` | 是（启用知识库问答时） | `ima_kb_APmJsoTT` | IMA 瘦吧培训知识库 ID |
 
 **生产策略**：Render 生产环境应设置 `REQUIRE_CLOUD_STORAGE=true`。云端配置缺失、读取失败或写入失败时服务明确返回 503，不再静默回退本地并假装成功。开发环境未开启该开关时，才允许使用本地文件。生产环境还应配置 Upstash Redis REST 地址和 Token，并设置 `REQUIRE_PERSISTENT_SESSION=true`；否则 Session 仅在单进程内存中存在，不能支持多实例。
 

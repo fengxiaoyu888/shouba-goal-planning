@@ -16,6 +16,10 @@ const SESSION_TTL_SECONDS = Math.floor(SESSION_TTL_MS / 1000);
 const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || '';
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 const REQUIRE_PERSISTENT_SESSION = process.env.REQUIRE_PERSISTENT_SESSION === 'true';
+const IMA_CLIENT_ID = process.env.IMA_OPENAPI_CLIENTID || '';
+const IMA_API_KEY = process.env.IMA_OPENAPI_APIKEY || '';
+const IMA_KNOWLEDGE_BASE_ID = process.env.IMA_KNOWLEDGE_BASE_ID || '';
+const IMA_KNOWLEDGE_API_PATH = '/openapi/wiki/v1/search_knowledge';
 const sessions = new Map();
 const loginAttempts = new Map();
 const accountLocks = new Map();
@@ -543,6 +547,42 @@ function jsonbinRequest(method, apiPath, body) {
   });
 }
 
+function imaSearchKnowledge(query) {
+  return new Promise((resolve, reject) => {
+    const payload = JSON.stringify({ query, cursor: '', knowledge_base_id: IMA_KNOWLEDGE_BASE_ID });
+    const req = https.request({
+      hostname: 'ima.qq.com',
+      path: IMA_KNOWLEDGE_API_PATH,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'ima-openapi-clientid': IMA_CLIENT_ID,
+        'ima-openapi-apikey': IMA_API_KEY,
+        'Content-Length': Buffer.byteLength(payload),
+      },
+    }, response => {
+      let raw = '';
+      response.on('data', chunk => { raw += chunk; });
+      response.on('end', () => {
+        let data = null;
+        try { data = JSON.parse(raw); } catch (_) {}
+        if (response.statusCode < 200 || response.statusCode >= 300 || !data || data.code !== 0) {
+          return reject(Object.assign(new Error('IMA 知识库检索失败'), { statusCode: 502, upstreamStatus: response.statusCode }));
+        }
+        const items = Array.isArray(data.data?.info_list) ? data.data.info_list : [];
+        resolve(items.slice(0, 5).map(item => ({
+          title: String(item.title || '').slice(0, 200),
+          content: String(item.highlight_content || '').slice(0, 1800),
+        })).filter(item => item.title || item.content));
+      });
+    });
+    req.setTimeout(8000, () => req.destroy(Object.assign(new Error('IMA 知识库检索超时'), { statusCode: 504 })));
+    req.on('error', reject);
+    req.write(payload);
+    req.end();
+  });
+}
+
 async function readUsersWithStorage() {
   const apiKey = process.env.JSONBIN_API_KEY || '';
   const binId = process.env.JSONBIN_BIN_ID || '';
@@ -705,8 +745,22 @@ async function handleChat(req, res, session) {
   const body = await readJsonBody(req);
   const userMessage = String(body.message || '').slice(0, 6000);
   const history = Array.isArray(body.history) ? body.history.slice(-20).map(item => ({ role: item.role, content: String(item.content || '').slice(0, 6000) })) : [];
+  let knowledgeItems = [];
+  let knowledgeStatus = '未配置 IMA 知识库检索';
+  if (IMA_CLIENT_ID && IMA_API_KEY && IMA_KNOWLEDGE_BASE_ID) {
+    try {
+      knowledgeItems = await imaSearchKnowledge(userMessage);
+      knowledgeStatus = knowledgeItems.length ? '已检索 IMA 知识库' : 'IMA 知识库未找到相关片段';
+    } catch (error) {
+      console.error('[IMA] 知识库检索失败:', error.message);
+      knowledgeStatus = 'IMA 知识库暂时不可用';
+    }
+  }
+  const knowledgeContext = knowledgeItems.length
+    ? `\n\n【IMA 知识库检索结果】\n${knowledgeItems.map((item, index) => `${index + 1}. ${item.title}\n${item.content}`).join('\n\n')}\n【检索结果结束】`
+    : '';
   const messages = [
-    { role: 'system', content: '你是“瘦吧AI智能顾问”，专门为瘦吧科技的董事服务商提供咨询。请用简洁、专业、友好的中文回答；不确定的政策细节请明确说明。当前未接入 WorkBuddy 资料库，请勿声称已查阅该资料库。' },
+    { role: 'system', content: `你是“瘦吧AI智能顾问”，专门为瘦吧科技的董事服务商提供咨询。请用简洁、专业、友好的中文回答；不确定的政策细节请明确说明。当前服务端${knowledgeStatus}。${knowledgeContext}\n\n回答规则：优先依据【IMA 知识库检索结果】回答；如果检索结果没有充分依据，明确说“IMA 知识库中没有找到充分依据”，再给出谨慎的通用建议；不得编造瘦吧政策、价格、收益承诺或医学结论；回答末尾简要列出实际使用的资料标题。` },
     ...history,
     { role: 'user', content: userMessage },
   ];
@@ -773,6 +827,7 @@ async function route(req, res) {
         lastSync: appData.sync || null
       },
       ai: { configured: Boolean(process.env.ZHIPU_API_KEY) },
+      ima: { configured: Boolean(IMA_CLIENT_ID && IMA_API_KEY && IMA_KNOWLEDGE_BASE_ID), knowledgeBaseConfigured: Boolean(IMA_KNOWLEDGE_BASE_ID) },
       metrics: appData.metrics || {}
     });
   }
