@@ -168,7 +168,7 @@
   }
 
   // iframe 加载完成后注入编辑功能
-  editFrame.addEventListener('load', function() {
+  editFrame.addEventListener('load', async function() {
     try {
       const doc = editFrame.contentDocument || editFrame.contentWindow.document;
 
@@ -179,15 +179,22 @@
       // 给 body 添加 edit-mode class
       doc.body.classList.add('edit-mode');
 
-      // 恢复之前保存的编辑内容
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const editData = JSON.parse(saved);
-        editData.forEach(item => {
-          const el = doc.querySelector(item.selector);
-          if (el) el.textContent = String(item.text || item.html || '').slice(0, 1000);
-        });
+      // 从服务端恢复当前管理员的编辑内容；本地缓存仅作为离线兼容兜底
+      let editData = [];
+      try {
+        const response = await fetch('/api/edit-data', { credentials: 'same-origin' });
+        if (response.ok) {
+          const result = await response.json();
+          editData = Array.isArray(result.items) ? result.items : [];
+        }
+      } catch (error) {}
+      if (!editData.length) {
+        try { editData = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (error) { editData = []; }
       }
+      editData.forEach(item => {
+        const el = doc.querySelector(item.selector);
+        if (el) el.textContent = String(item.text || item.html || '').slice(0, 1000);
+      });
 
       // 为所有可编辑文字元素添加 contenteditable
       const editableSelectors = 'h1, h2, h3, h4, h5, h6, p, span, a, li, td, th, label, .heading, .description, .card-title, .stat-label, .stat-value, .nav-label, .tab-label, .btn-text, .mode-btn, .main-tab, .section-title, .month-name, .team-mode-btn';
@@ -234,19 +241,34 @@
         }
       });
 
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(editData));
-      showToast('修改已保存（仅本机浏览器）', '💾');
+      fetch('/api/edit-data', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: editData })
+      }).then(async response => {
+        if (!response.ok) throw new Error('服务器拒绝保存编辑内容');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(editData));
+        showToast('修改已保存到服务器', '💾');
+      }).catch(error => {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(editData));
+        showToast('服务器保存失败，已暂存本机：' + error.message, '⚠️');
+      });
     } catch(e) {
       showToast('保存失败: ' + e.message, '❌');
     }
   }
 
   // ─── 重置所有修改 ───
-  function resetChanges() {
-    localStorage.removeItem(STORAGE_KEY);
-    // 重新加载 iframe
-    editFrame.src = '/index.html';
-    showToast('已重置为原始内容', '↩️');
+  async function resetChanges() {
+    try {
+      const response = await fetch('/api/edit-data', { method: 'DELETE', credentials: 'same-origin' });
+      if (!response.ok) throw new Error('服务器拒绝重置');
+      localStorage.removeItem(STORAGE_KEY);
+      editFrame.src = '/index.html';
+      showToast('已重置为原始内容', '↩️');
+    } catch (error) {
+      showToast('重置失败：' + error.message, '❌');
+    }
   }
 
   // ─── 退出编辑 ───

@@ -270,6 +270,7 @@ curl -X PUT https://api.jsonbin.io/v3/b/<BIN_ID> \
 | `JSONBIN_API_KEY` | 否 | 空 | jsonbin.io Master Key；未配置时使用服务端本地持久化 |
 | `JSONBIN_BIN_ID` | 否 | 空 | 用户数据 Bin ID |
 | `JSONBIN_APP_DATA_BIN_ID` | 否 | 空 | 团队、审计日志、公告的云端 Bin ID |
+| `JSONBIN_EDIT_DATA_BIN_ID` | 否 | 空 | 编辑模式内容的云端 Bin ID |
 | `APP_VERSION` | 否 | `local` | 健康检查返回的应用版本 |
 
 **降级策略**：jsonbin.io 不可用时自动读写 `assets/users.json`（云端临时文件，重启会丢）。
@@ -339,6 +340,7 @@ curl -X PUT https://api.jsonbin.io/v3/b/<BIN_ID> \
 - 团队架构历史由服务端 `/api/teams` 管理，浏览器仅保留兼容缓存
 - 审计日志由服务端 `/api/activities` 管理，管理员可查看全局日志
 - 公告由服务端 `/api/announcements` 持久化
+- 编辑模式由 `/api/edit-data` 按管理员账号保存纯文本内容；编辑接口仅允许 `admin` 角色
 
 - 团队架构数据按用户名隔离保存
 - 退出登录或换浏览器时数据互不干扰

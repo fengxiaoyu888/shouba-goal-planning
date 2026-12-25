@@ -16,7 +16,10 @@ const exportStore = new Map();
 const chatAttempts = new Map();
 const APP_DATA_FILE = path.join(DIR, 'assets', 'app-data.json');
 const APP_DATA_BIN_ID = process.env.JSONBIN_APP_DATA_BIN_ID || '';
+const EDIT_DATA_BIN_ID = process.env.JSONBIN_EDIT_DATA_BIN_ID || '';
+const EDIT_DATA_FILE = path.join(DIR, 'assets', 'edit-data.json');
 let appData = { version: 1, teams: {}, activities: [], announcements: [] };
+let editData = {};
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -175,6 +178,58 @@ async function saveAppData() {
     const response = await jsonbinRequest('PUT', `/v3/b/${APP_DATA_BIN_ID}`, appData);
     if (!response.ok) throw Object.assign(new Error('云端数据保存失败'), { statusCode: 503 });
   }
+}
+
+async function loadEditData() {
+  try {
+    const raw = await fs.promises.readFile(EDIT_DATA_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') editData = parsed;
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.error('[EditData] 本地读取失败:', error.message);
+  }
+  if (EDIT_DATA_BIN_ID && process.env.JSONBIN_API_KEY) {
+    try {
+      const response = await jsonbinRequest('GET', `/v3/b/${EDIT_DATA_BIN_ID}/latest`);
+      if (response.ok && response.data && response.data.record && typeof response.data.record === 'object') editData = response.data.record;
+    } catch (error) { console.error('[EditData] jsonbin.io 读取失败:', error.message); }
+  }
+}
+
+async function saveEditData() {
+  const tempFile = `${EDIT_DATA_FILE}.tmp`;
+  await fs.promises.writeFile(tempFile, JSON.stringify(editData, null, 2), 'utf8');
+  await fs.promises.rename(tempFile, EDIT_DATA_FILE);
+  if (EDIT_DATA_BIN_ID && process.env.JSONBIN_API_KEY) {
+    const response = await jsonbinRequest('PUT', `/v3/b/${EDIT_DATA_BIN_ID}`, editData);
+    if (!response.ok) throw Object.assign(new Error('编辑内容云端保存失败'), { statusCode: 503 });
+  }
+}
+
+function normalizeEditItems(items) {
+  if (!Array.isArray(items) || items.length > 1000) throw Object.assign(new Error('编辑内容数量无效'), { statusCode: 400 });
+  return items.map(item => {
+    const selector = String(item && item.selector || '').trim().slice(0, 300);
+    const text = String(item && (item.text ?? item.html) || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, 1000);
+    if (!selector) throw Object.assign(new Error('编辑选择器不能为空'), { statusCode: 400 });
+    return { selector, text };
+  });
+}
+
+async function handleEditData(req, res, session) {
+  const key = session.user.username;
+  if (req.method === 'GET') return sendJson(res, 200, { items: Array.isArray(editData[key]) ? editData[key] : [] });
+  if (req.method === 'DELETE') {
+    delete editData[key];
+    await saveEditData();
+    return sendJson(res, 200, { success: true });
+  }
+  const body = await readJsonBody(req);
+  editData[key] = normalizeEditItems(body.items);
+  await saveEditData();
+  addAuditActivity(key, 'edit', '保存编辑模式内容');
+  await saveAppData();
+  return sendJson(res, 200, { success: true, count: editData[key].length });
 }
 
 function getUserKey(session) {
@@ -538,6 +593,11 @@ async function route(req, res) {
     return sendJson(res, usersReady ? 200 : 503, { status: usersReady ? 'ready' : 'not_ready', version: APP_VERSION });
   }
   if (req.method === 'POST' && pathname === '/api/login') return handleLogin(req, res);
+  if ((req.method === 'GET' || req.method === 'POST' || req.method === 'DELETE') && pathname === '/api/edit-data') {
+    const session = requireSession(req, res, 'admin');
+    if (!session) return;
+    return handleEditData(req, res, session);
+  }
   if (req.method === 'GET' && pathname === '/api/session') {
     const session = getSession(req);
     return session ? sendJson(res, 200, { user: session.user }) : sendJson(res, 401, { error: '未登录' });
@@ -619,7 +679,7 @@ async function route(req, res) {
   }
 
   if (req.method !== 'GET' || pathname.startsWith('/api/')) return sendText(res, 404, 'Not Found');
-  const blockedFiles = new Set(['/assets/users.json', '/assets/server.js', '/assets/app-data.json', '/package.json', '/package-lock.json', '/render.yaml', '/DEPLOYMENT.md', '/.gitignore', '/monitor-server.sh', '/start-server.sh', '/watch-server.sh', '/test-admin.js', '/test-full.js']);
+  const blockedFiles = new Set(['/assets/users.json', '/assets/server.js', '/assets/app-data.json', '/assets/edit-data.json', '/package.json', '/package-lock.json', '/render.yaml', '/DEPLOYMENT.md', '/.gitignore', '/monitor-server.sh', '/start-server.sh', '/watch-server.sh', '/test-admin.js', '/test-full.js']);
   if (blockedFiles.has(pathname) || pathname === '/dist' || pathname.startsWith('/dist/')) return sendText(res, 404, 'Not Found');
   const protectedPages = new Set(['/index.html', '/admin.html', '/edit.html']);
   if (protectedPages.has(pathname) && !getSession(req)) {
@@ -642,6 +702,7 @@ async function route(req, res) {
   try {
     await migratePlaintextUsers();
     await loadAppData();
+    await loadEditData();
   } catch (error) {
     console.error('[Users] 初始化失败:', error.message);
     process.exit(1);

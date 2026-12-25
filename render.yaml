@@ -13,6 +13,8 @@ services:
         value: security-hardening-v3
       - key: JSONBIN_APP_DATA_BIN_ID
         sync: false
+      - key: JSONBIN_EDIT_DATA_BIN_ID
+        sync: false
       - key: ZHIPU_API_KEY
         sync: false
       - key: JSONBIN_API_KEY
