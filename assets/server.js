@@ -583,6 +583,31 @@ function imaSearchKnowledge(query) {
   });
 }
 
+async function imaSearchKnowledgeMulti(query) {
+  const normalized = String(query || '').trim().slice(0, 6000);
+  const queries = [normalized];
+  const keywords = [
+    '客户 不配合 打卡 饮食 沟通',
+    '客户沟通 共情 不指责 找原因 轻量执行',
+    '减脂客户 打卡 应酬 不上称',
+    '销售 服务 客户 痛点 倾听 引导',
+  ];
+  for (const item of keywords) if (!queries.includes(item)) queries.push(item);
+  const results = await Promise.allSettled(queries.map(item => imaSearchKnowledge(item)));
+  const merged = [];
+  const seen = new Set();
+  for (const result of results) {
+    if (result.status !== 'fulfilled') continue;
+    for (const item of result.value) {
+      const key = `${item.title}\n${item.content}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(item);
+    }
+  }
+  return merged.slice(0, 8);
+}
+
 async function readUsersWithStorage() {
   const apiKey = process.env.JSONBIN_API_KEY || '';
   const binId = process.env.JSONBIN_BIN_ID || '';
@@ -749,7 +774,7 @@ async function handleChat(req, res, session) {
   let knowledgeStatus = '未配置 IMA 知识库检索';
   if (IMA_CLIENT_ID && IMA_API_KEY && IMA_KNOWLEDGE_BASE_ID) {
     try {
-      knowledgeItems = await imaSearchKnowledge(userMessage);
+      knowledgeItems = await imaSearchKnowledgeMulti(userMessage);
       knowledgeStatus = knowledgeItems.length ? '已检索 IMA 知识库' : 'IMA 知识库未找到相关片段';
     } catch (error) {
       console.error('[IMA] 知识库检索失败:', error.message);
