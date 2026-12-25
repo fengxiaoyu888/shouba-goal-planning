@@ -10,7 +10,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: APP_VERSION
-        value: security-hardening-v3
+        value: security-hardening-v4
       - key: JSONBIN_APP_DATA_BIN_ID
         sync: false
       - key: JSONBIN_EDIT_DATA_BIN_ID

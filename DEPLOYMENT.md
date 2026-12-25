@@ -32,11 +32,12 @@
 |----|------|
 | 前端 | 原生 HTML + CSS + JavaScript（零框架） |
 | 后端 | Node.js（≥ 18，原生 `http` 模块，无 Express） |
-| 持久化 | 服务端 app-data.json + 可选 jsonbin.io 云端同步 |
+| 持久化 | 生产环境强制 JSONBin（用户 / 应用 / 编辑数据）+ 本地文件开发兜底 |
+| Session | 生产环境强制 Upstash Redis REST 持久化，开发环境可用内存缓存 |
 | 部署平台 | Render（推荐）/ 任意 Node.js 主机 |
-| 外部服务 | 智谱 GLM-4-Flash（AI 对话） |
+| 外部服务 | 智谱 GLM-4-Flash（AI 对话）、JSONBin、Upstash Redis |
 
-**特点**：零数据库、零构建步骤，单文件即可启动。
+**特点**：零框架、零构建步骤；生产环境必须配置云存储与持久化 Session，避免多实例和重启导致数据或会话丢失。
 
 ---
 
@@ -151,6 +152,8 @@ git push -u origin main
 
 ### 5.2 配置文件 `render.yaml`
 
+> `sync: false` 只声明变量，不会生成真实密钥。首次部署后必须在 Render 控制台逐项填写真实值，并重新部署。
+
 ```yaml
 services:
   - type: web
@@ -169,6 +172,16 @@ services:
         sync: false
       - key: JSONBIN_APP_DATA_BIN_ID
         sync: false
+      - key: JSONBIN_EDIT_DATA_BIN_ID
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: REQUIRE_CLOUD_STORAGE
+        value: "true"
+      - key: REQUIRE_PERSISTENT_SESSION
+        value: "true"
 ```
 
 ---

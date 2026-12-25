@@ -787,10 +787,11 @@ async function route(req, res) {
     const users = await readUsersWithStorage();
     const totalUsers = users.length;
     const activeUsers = users.filter(user => user.status !== 'inactive').length;
-    const teamEntries = Object.values(appData.teams || {}).reduce((sum, list) => sum + (Array.isArray(list) ? list.length : 0), 0);
+    const teamCounts = Object.fromEntries(Object.entries(appData.teams || {}).map(([username, list]) => [username, Array.isArray(list) ? list.length : 0]));
+    const teamEntries = Object.values(teamCounts).reduce((sum, count) => sum + count, 0);
     return sendJson(res, 200, {
       users: { total: totalUsers, active: activeUsers },
-      teams: { saved: teamEntries },
+      teams: { saved: teamEntries, byUser: teamCounts },
       metrics: appData.metrics || {},
       goalCompletionRate: Math.round((Object.keys(appData.teams || {}).filter(key => Array.isArray(appData.teams[key]) && appData.teams[key].length > 0).length / Math.max(totalUsers, 1)) * 100),
       lastSync: appData.sync || null

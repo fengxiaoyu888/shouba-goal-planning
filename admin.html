@@ -1220,6 +1220,8 @@
   const DEFAULT_MOCK_USERS = [];
 
   let adminUsersCache = [];
+  let latestServerStats = null;
+  let latestServerActivities = [];
   function getAdminMockUsers() {
     return Array.isArray(adminUsersCache) ? adminUsersCache : [];
   }
@@ -1257,6 +1259,7 @@
       const response = await fetch('/api/stats', { credentials: 'same-origin' });
       if (!response.ok) return null;
       const data = await response.json();
+      latestServerStats = data;
       window.serverStats = { ...data.metrics, chatCount: data.metrics?.chatCount || 0, goalSaveCount: data.metrics?.goalSaveCount || 0 };
       return data;
     } catch (error) { return null; }
@@ -1456,23 +1459,11 @@
   // 仪表盘
   // ════════════════════════════════════════
   function countTeamHistoryEntries() {
-    let total = 0;
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && key.startsWith('shouba_team_history_')) {
-        try { const arr = JSON.parse(localStorage.getItem(key)); if (Array.isArray(arr)) total += arr.length; } catch(e) {}
-      }
-    }
-    return total;
+    return Number(latestServerStats?.teams?.saved || 0);
   }
 
   function calcGoalCompletionRate() {
-    const users = getAdminMockUsers();
-    let usersWithGoals = 0;
-    users.forEach(u => {
-      try { const arr = JSON.parse(localStorage.getItem('shouba_team_history_'+u.username)||'[]'); if (Array.isArray(arr) && arr.length > 0) usersWithGoals++; } catch(e) {}
-    });
-    return Math.round((usersWithGoals / Math.max(users.length, 1)) * 100);
+    return Number(latestServerStats?.goalCompletionRate || 0);
   }
 
   function drawSparkline(containerId, values, color) {
@@ -1498,16 +1489,16 @@
       const response = await fetch('/api/activities', { credentials: 'same-origin' });
       if (!response.ok) return [];
       const result = await response.json();
-      return Array.isArray(result.activities) ? result.activities : [];
+      latestServerActivities = Array.isArray(result.activities) ? result.activities : [];
+      return latestServerActivities;
     } catch (error) { return []; }
   }
 
   async function refreshDashboard() {
-    const users = getAdminMockUsers();
     const serverStats = await loadServerStats();
+    const users = getAdminMockUsers();
     const stats = getGlobalStats();
-    const serverActivities = await loadServerActivities();
-    if (serverActivities.length) stats.activities = serverActivities;
+    await loadServerActivities();
 
     document.getElementById('statTotalUsers').textContent = users.length;
     document.getElementById('bannerUserCount').textContent = users.length;
@@ -1537,7 +1528,7 @@
     drawSparkline('sparkRate', [0,10,20,40,rate], '#16a34a');
 
     // 动态列表
-    const activities = (stats.activities || []).slice(0, 8);
+    const activities = latestServerActivities.slice(0, 8);
     const listEl = document.getElementById('activityList');
     if (!activities.length) {
       listEl.innerHTML = '<div style="text-align:center;padding:24px;color:#aaa;font-size:13px;">暂无动态，快去使用 AI 顾问吧 🎯</div>';
@@ -1601,7 +1592,7 @@
   }
 
   function getUserGoalCount(username) {
-    try { const arr = JSON.parse(localStorage.getItem('shouba_team_history_'+username)||'[]'); return Array.isArray(arr) ? arr.length : 0; } catch(e) { return 0; }
+    return Number(latestServerStats?.teams?.byUser?.[username] || 0);
   }
 
   function filterUserTable() {
@@ -1799,7 +1790,8 @@
   // ════════════════════════════════════════
   // 目标规划总览
   // ════════════════════════════════════════
-  function refreshGoalOverview() {
+  async function refreshGoalOverview() {
+    await loadServerStats();
     const users = getAdminMockUsers();
     const el = document.getElementById('goalOverview');
     if (!el) return;
@@ -1823,9 +1815,10 @@
   // ════════════════════════════════════════
   async function refreshReports() {
     const users = getAdminMockUsers();
+    const serverStats = await loadServerStats();
     const stats = getGlobalStats();
-    const serverActivities = await loadServerActivities();
-    const activities = serverActivities.length ? serverActivities : (stats.activities || []);
+    await loadServerActivities();
+    const activities = latestServerActivities;
 
     const userStats = {};
     users.forEach(u => { userStats[u.username] = { chat:0, goal:0, login:0, saves:0 }; });
@@ -1837,11 +1830,11 @@
       if (a.action==='login') userStats[activityUser].login++;
     });
     users.forEach(u => {
-      userStats[u.username].saves = (userStats[u.username].goal || 0);
+      userStats[u.username].saves = Number(serverStats?.teams?.byUser?.[u.username] || userStats[u.username].goal || 0);
     });
 
-    const totalSaves = Object.values(userStats).reduce((s,v) => s+v.saves, 0);
-    const totalChats = stats.chatCount || 0;
+    const totalSaves = serverStats?.teams?.saved ?? Object.values(userStats).reduce((s,v) => s+v.saves, 0);
+    const totalChats = serverStats?.metrics?.chatCount ?? stats.chatCount ?? 0;
     const activeUsersCount = users.filter(u => u.status==='active').length;
     const todayActivities = activities.filter(a => { const d=new Date(a.time); return d.toDateString()===new Date().toDateString(); }).length;
 
@@ -1986,17 +1979,18 @@
   let notifs = [];
 
   function buildNotifs() {
-    const stats = getGlobalStats();
-    const activities = stats.activities || [];
+    const stats = latestServerStats || {};
+    const activities = latestServerActivities;
     const users = getAdminMockUsers();
     notifs = [];
     if (users.length > 1) {
       notifs.push({ type:'user', title:'新用户登录', desc:'最近有用户活跃', time: activities.find(a=>a.action==='login')?.time || Date.now(), color:'#ff6b35' });
     }
-    if (stats.chatCount > 0) {
-      notifs.push({ type:'chat', title:'AI 对话活跃', desc:`已有 ${stats.chatCount} 次 AI 对话`, time: Date.now() - 3600000, color:'#7c3aed' });
+    const chatCount = Number(stats.metrics?.chatCount || 0);
+    if (chatCount > 0) {
+      notifs.push({ type:'chat', title:'AI 对话活跃', desc:`已有 ${chatCount} 次 AI 对话`, time: Date.now() - 3600000, color:'#7c3aed' });
     }
-    const saves = countTeamHistoryEntries();
+    const saves = Number(stats.teams?.saved || 0);
     if (saves > 0) {
       notifs.push({ type:'goal', title:'目标规划保存', desc:`累计 ${saves} 次目标保存`, time: Date.now() - 7200000, color:'#16a34a' });
     }
