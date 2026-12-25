@@ -383,6 +383,9 @@
           if (s.activities.length > 100) s.activities.length = 100;
           localStorage.setItem(STATS_KEY, JSON.stringify(s));
         } catch(e) {}
+        if (user.mustChangePassword) {
+          showGlobalError('这是初始密码，请登录后立即到个人设置修改密码。');
+        }
         window.location.href = user.role === 'admin' ? 'admin.html' : 'index.html';
         setLoading(false); // 跳转前恢复按钮（如果跳转失败）
       } catch (err) {

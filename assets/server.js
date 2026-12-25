@@ -12,6 +12,7 @@ const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const sessions = new Map();
 const loginAttempts = new Map();
+const accountLocks = new Map();
 const exportStore = new Map();
 const chatAttempts = new Map();
 const APP_DATA_FILE = path.join(DIR, 'assets', 'app-data.json');
@@ -129,6 +130,7 @@ function publicUser(user) {
     avatar: user.avatar || '👤',
     status: user.status === 'inactive' ? 'inactive' : 'active',
     lastLogin: user.lastLogin || null,
+    mustChangePassword: Boolean(user.mustChangePassword),
   };
 }
 
@@ -351,6 +353,31 @@ function requireSession(req, res, role) {
   return session;
 }
 
+function passwordIsWeak(password) {
+  const value = String(password || '');
+  return value.length < 8 || !/[A-Za-z]/.test(value) || !/\d/.test(value);
+}
+
+function isAccountLocked(username, ip) {
+  const key = `${username}:${ip}`;
+  const entry = accountLocks.get(key);
+  if (!entry) return false;
+  if (entry.until <= Date.now()) { accountLocks.delete(key); return false; }
+  return true;
+}
+
+function recordLoginFailure(username, ip) {
+  const key = `${username}:${ip}`;
+  const entry = accountLocks.get(key) || { count: 0, until: 0 };
+  entry.count += 1;
+  if (entry.count >= 5) { entry.until = Date.now() + 15 * 60 * 1000; entry.count = 0; }
+  accountLocks.set(key, entry);
+}
+
+function clearLoginFailure(username, ip) {
+  accountLocks.delete(`${username}:${ip}`);
+}
+
 function isRateLimited(store, key, max, windowMs) {
   const now = Date.now();
   const entry = store.get(key) || { count: 0, resetAt: now + windowMs };
@@ -443,17 +470,20 @@ async function handleLogin(req, res) {
   const username = String(body.username || '').trim();
   const password = String(body.password || '');
   if (!username || !password) return sendJson(res, 400, { error: '账号和密码不能为空' });
+  if (isAccountLocked(username, ip)) return sendJson(res, 423, { error: '账号暂时锁定，请 15 分钟后再试' });
   const users = await readUsersWithStorage();
   const user = users.find(item => item.username === username);
   if (!user || user.status === 'inactive' || !verifyPassword(password, user.passwordHash)) {
+    recordLoginFailure(username, ip);
     return sendJson(res, 401, { error: '账号或密码错误' });
   }
+  clearLoginFailure(username, ip);
   loginAttempts.delete(ip);
   user.lastLogin = Date.now();
   await writeUsersWithStorage(users);
   const sid = createSession(user);
   setSessionCookie(res, sid, isSecureRequest(req));
-  return sendJson(res, 200, { user: publicUser(user) });
+  return sendJson(res, 200, { user: publicUser(user), mustChangePassword: Boolean(user.mustChangePassword) });
 }
 
 async function handleUserUpdate(req, res, session) {
@@ -470,11 +500,13 @@ async function handleUserUpdate(req, res, session) {
     seen.add(username);
     const previous = existingByName.get(username);
     const password = typeof item.password === 'string' ? item.password : '';
+    if (password && passwordIsWeak(password)) throw Object.assign(new Error(`账号 ${username} 的密码至少 8 位且必须包含字母和数字`), { statusCode: 400 });
     const passwordHash = password ? hashPassword(password) : (previous && previous.passwordHash);
     if (!passwordHash) throw Object.assign(new Error(`账号 ${username} 缺少密码`), { statusCode: 400 });
     next.push({
       username,
       passwordHash,
+      mustChangePassword: previous ? Boolean(previous.mustChangePassword) : Boolean(password),
       name: String(item.name || username).trim().slice(0, 80),
       role: item.role === 'admin' ? 'admin' : 'viewer',
       avatar: String(item.avatar || '👤').slice(0, 8),
@@ -509,7 +541,7 @@ async function handleAccountUpdate(req, res, session) {
   const newPassword = String(body.newPassword || '');
   const requestedUsername = String(body.newUsername || '').trim();
   if (!oldPassword || (!newPassword && !requestedUsername)) return sendJson(res, 400, { error: '请输入旧密码以及新账号或新密码' });
-  if (newPassword && newPassword.length < 8) return sendJson(res, 400, { error: '新密码至少需要 8 位' });
+  if (newPassword && passwordIsWeak(newPassword)) return sendJson(res, 400, { error: '新密码至少 8 位，且必须同时包含字母和数字' });
   const users = await readUsersWithStorage();
   const current = users.find(user => user.username === session.user.username);
   if (!current || !verifyPassword(oldPassword, current.passwordHash)) return sendJson(res, 401, { error: '旧密码错误' });
@@ -517,7 +549,10 @@ async function handleAccountUpdate(req, res, session) {
   if (!validateUsername(newUsername)) return sendJson(res, 400, { error: '新账号只能包含中文、字母、数字、下划线、短横线或点，长度 2-32 位' });
   if (newUsername !== current.username && users.some(user => user.username === newUsername)) return sendJson(res, 409, { error: '该账号已被使用' });
   current.username = newUsername;
-  if (newPassword) current.passwordHash = hashPassword(newPassword);
+  if (newPassword) {
+    current.passwordHash = hashPassword(newPassword);
+    current.mustChangePassword = false;
+  }
   await writeUsersWithStorage(users);
   const nextSessionUser = publicUser(current);
   sessions.set(session.sid, { ...session, user: nextSessionUser });
@@ -587,6 +622,23 @@ async function route(req, res) {
       storage: { local: true, jsonbin: Boolean(process.env.JSONBIN_API_KEY && process.env.JSONBIN_BIN_ID), appData: Boolean(APP_DATA_BIN_ID), editData: Boolean(EDIT_DATA_BIN_ID) },
       ai: { configured: Boolean(process.env.ZHIPU_API_KEY) }
     });
+  }
+  if (req.method === 'GET' && pathname === '/api/backups') {
+    const session = requireSession(req, res, 'admin');
+    if (!session) return;
+    const files = await fs.promises.readdir(path.join(DIR, 'assets')).catch(() => []);
+    const backups = files.filter(name => name.startsWith('backup-') && name.endsWith('.json')).slice(-20);
+    return sendJson(res, 200, { backups });
+  }
+  if (req.method === 'POST' && pathname === '/api/backups') {
+    const session = requireSession(req, res, 'admin');
+    if (!session) return;
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const backupPath = path.join(DIR, 'assets', `backup-${stamp}.json`);
+    await fs.promises.writeFile(backupPath, JSON.stringify({ createdAt: new Date().toISOString(), appData, editData }, null, 2), 'utf8');
+    addAuditActivity(session.user.username, 'backup', '创建数据备份');
+    await saveAppData();
+    return sendJson(res, 201, { success: true, file: path.basename(backupPath) });
   }
   if (req.method === 'GET' && pathname === '/ready') {
     const usersReady = appData && appData.teams && typeof appData.teams === 'object' && Array.isArray(appData.activities) && Array.isArray(appData.announcements);
