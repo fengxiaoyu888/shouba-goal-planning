@@ -2549,6 +2549,16 @@
     }
     .history-empty .he-icon { font-size: 40px; margin-bottom: 8px; }
     .history-empty p { font-size: 13px; }
+    .import-preview-overlay { position:fixed; inset:0; background:rgba(15,23,42,.42); display:none; align-items:center; justify-content:center; z-index:100000; padding:20px; }
+    .import-preview-overlay.show { display:flex; }
+    .import-preview-modal { width:min(520px,100%); background:#fff; border-radius:18px; box-shadow:0 20px 60px rgba(15,23,42,.22); padding:22px; }
+    .import-preview-modal h3 { margin:0 0 12px; font-size:18px; color:#1f2937; }
+    .import-preview-summary { background:#f8fafc; border-radius:12px; padding:12px 14px; line-height:1.8; color:#475569; font-size:13px; }
+    .import-preview-warn { margin-top:10px; color:#b45309; font-size:12px; line-height:1.6; }
+    .import-preview-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:18px; }
+    .import-preview-actions button { border:0; border-radius:9px; padding:9px 16px; cursor:pointer; font-weight:700; }
+    .import-preview-cancel { background:#f1f5f9; color:#475569; }
+    .import-preview-apply { background:linear-gradient(90deg,#ff758c,#ff6b35); color:#fff; }
   </style>
 </head>
 <body>
@@ -2655,6 +2665,7 @@
         <div class="stats-action-row">
           <button class="btn-sync" onclick="exportTeamToExcel()" style="background: linear-gradient(90deg, #16a34a, #22c55e);">📥 导出Excel</button>
           <button class="btn-sync" onclick="document.getElementById('importExcelInput').click()">📤 导入Excel</button>
+          <button class="btn-sync" id="undoExcelImportBtn" onclick="undoLastExcelImport()" disabled>↩️ 撤销导入</button>
           <input type="file" id="importExcelInput" accept=".xlsx,.xls" style="display:none" onchange="importTeamFromExcel(event)" />
           <button class="btn-sync" onclick="syncToCalc()">⚡ 同步计算器</button>
           <button class="save-team-btn" onclick="saveCurrentTeam()">💾 保存团队架构</button>
@@ -3019,6 +3030,18 @@
 </div>
 
 <!-- 积分规则说明弹窗 -->
+<div class="import-preview-overlay" id="importPreviewOverlay" onclick="if(event.target===this)closeImportPreview()">
+  <div class="import-preview-modal" role="dialog" aria-modal="true" aria-labelledby="importPreviewTitle">
+    <h3 id="importPreviewTitle">Excel 导入预览</h3>
+    <div class="import-preview-summary" id="importPreviewSummary"></div>
+    <div class="import-preview-warn" id="importPreviewWarn"></div>
+    <div class="import-preview-actions">
+      <button class="import-preview-cancel" type="button" onclick="closeImportPreview()">取消导入</button>
+      <button class="import-preview-apply" type="button" onclick="applyPendingExcelImport()">确认导入</button>
+    </div>
+  </div>
+</div>
+
 <div class="rule-overlay" id="ruleOverlay" onclick="hideRuleModal(event)">
   <div class="rule-modal" onclick="event.stopPropagation()">
     <button class="rule-close" onclick="hideRuleModal()">✕</button>
@@ -6695,9 +6718,64 @@ function exportTeamToExcel() {
   trackGoalSave();
 }
 
+let pendingExcelImport = null;
+let lastImportedTeamSnapshot = null;
+const EXCEL_IMPORT_MAX_BYTES = 10 * 1024 * 1024;
+const EXCEL_IMPORT_MAX_ROWS = 5000;
+
+function closeImportPreview() {
+  pendingExcelImport = null;
+  const overlay = document.getElementById('importPreviewOverlay');
+  if (overlay) overlay.classList.remove('show');
+  const input = document.getElementById('importExcelInput');
+  if (input) input.value = '';
+}
+
+function applyPendingExcelImport() {
+  if (!pendingExcelImport) return closeImportPreview();
+  const { newL1, newL2, sourceName, rowCount, duplicateCount } = pendingExcelImport;
+  lastImportedTeamSnapshot = {
+    level1Directors: JSON.parse(JSON.stringify(level1Directors)),
+    level2Directors: JSON.parse(JSON.stringify(level2Directors)),
+    selectedL1Id,
+    selfOwnPtsWan,
+    selfInventory
+  };
+  level1Directors = newL1;
+  level2Directors = newL2;
+  selectedL1Id = null;
+  renderTree();
+  refreshStats();
+  closeImportPreview();
+  showToastSimple('已导入 ' + newL1.length + ' 个直属董事、' + newL2.length + ' 个管理董事，可点击“撤销导入”恢复', '✅');
+  trackGoalSave();
+  const undo = document.getElementById('undoExcelImportBtn');
+  if (undo) { undo.disabled = false; undo.title = '撤销最近一次 Excel 导入：' + sourceName + '（' + rowCount + ' 行）'; }
+}
+
+function undoLastExcelImport() {
+  if (!lastImportedTeamSnapshot) return showToastSimple('没有可撤销的 Excel 导入', '⚠️');
+  level1Directors = lastImportedTeamSnapshot.level1Directors;
+  level2Directors = lastImportedTeamSnapshot.level2Directors;
+  selectedL1Id = lastImportedTeamSnapshot.selectedL1Id;
+  selfOwnPtsWan = lastImportedTeamSnapshot.selfOwnPtsWan;
+  selfInventory = lastImportedTeamSnapshot.selfInventory;
+  lastImportedTeamSnapshot = null;
+  renderTree();
+  refreshStats();
+  const undo = document.getElementById('undoExcelImportBtn');
+  if (undo) undo.disabled = true;
+  showToastSimple('已撤销最近一次 Excel 导入', '↩️');
+}
+
 function importTeamFromExcel(event) {
   const file = event.target.files[0];
   if (!file) return;
+  if (file.size > EXCEL_IMPORT_MAX_BYTES) {
+    showToastSimple('Excel 文件不能超过 10MB', '❌');
+    event.target.value = '';
+    return;
+  }
   const reader = new FileReader();
   reader.onload = function(e) {
     try {
@@ -6723,8 +6801,13 @@ function importTeamFromExcel(event) {
       }
 
       // 读取所有行为JSON（保留表头行）
-      const allRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      let allRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
 
+      if (allRows.length > EXCEL_IMPORT_MAX_ROWS) {
+        showToastSimple('Excel 数据行不能超过 ' + EXCEL_IMPORT_MAX_ROWS + ' 行', '❌');
+        event.target.value = '';
+        return;
+      }
       if (allRows.length === 0) {
         showToastSimple('Excel 中没有数据', '❌');
         event.target.value = '';
@@ -6760,8 +6843,7 @@ function importTeamFromExcel(event) {
           event.target.value = '';
           return;
         }
-        allRows.length = 0;
-        newRows.forEach(r => allRows.push(r));
+        allRows = newRows;
       })();
 
       if (allRows.length === 0) return;
@@ -7014,14 +7096,17 @@ function importTeamFromExcel(event) {
         return;
       }
 
-      // 替换当前数据
-      level1Directors = newL1;
-      level2Directors = newL2;
-      selectedL1Id = null;
-      renderTree();
-      refreshStats();
-      showToastSimple('成功导入 ' + newL1.length + ' 个直属董事、' + newL2.length + ' 个管理董事！', '✅');
-      trackGoalSave();
+      const allNames = [...newL1, ...newL2].map(item => item.name.trim().toLowerCase());
+      const duplicateCount = allNames.length - new Set(allNames).size;
+      const duplicateWarning = duplicateCount ? '发现 ' + duplicateCount + ' 个重复姓名，建议确认后再导入。' : '未发现重复姓名。';
+      pendingExcelImport = { newL1, newL2, sourceName: file.name, rowCount: allRows.length, duplicateCount };
+      document.getElementById('importPreviewSummary').innerHTML =
+        '<strong>文件：</strong>' + escapeHtml(file.name) + '<br>' +
+        '<strong>数据行：</strong>' + allRows.length + ' 行<br>' +
+        '<strong>直属董事：</strong>' + newL1.length + ' 人<br>' +
+        '<strong>管理董事：</strong>' + newL2.length + ' 人';
+      document.getElementById('importPreviewWarn').textContent = duplicateWarning + ' 确认后才会替换当前团队架构。';
+      document.getElementById('importPreviewOverlay').classList.add('show');
     } catch(err) {
       showToastSimple('导入失败：' + err.message, '❌');
       console.error('Excel导入错误:', err);
