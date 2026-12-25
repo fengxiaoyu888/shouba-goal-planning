@@ -273,8 +273,11 @@ curl -X PUT https://api.jsonbin.io/v3/b/<BIN_ID> \
 | `JSONBIN_EDIT_DATA_BIN_ID` | 否 | 空 | 编辑模式内容的云端 Bin ID |
 | `REQUIRE_CLOUD_STORAGE` | 否 | `false` | 设为 `true` 后生产环境强制要求云端存储，配置缺失或读写失败返回 503 |
 | `APP_VERSION` | 否 | `local` | 健康检查返回的应用版本 |
+| `UPSTASH_REDIS_REST_URL` | 是（生产） | 空 | Upstash Redis REST 地址，用于跨实例 Session |
+| `UPSTASH_REDIS_REST_TOKEN` | 是（生产） | 空 | Upstash Redis REST Token，仅放在 Render 环境变量 |
+| `REQUIRE_PERSISTENT_SESSION` | 否 | `false` | 设为 `true` 后未配置 Redis 时服务拒绝启动或返回 503 |
 
-**生产策略**：Render 生产环境应设置 `REQUIRE_CLOUD_STORAGE=true`。云端配置缺失、读取失败或写入失败时服务明确返回 503，不再静默回退本地并假装成功。开发环境未开启该开关时，才允许使用本地文件。
+**生产策略**：Render 生产环境应设置 `REQUIRE_CLOUD_STORAGE=true`。云端配置缺失、读取失败或写入失败时服务明确返回 503，不再静默回退本地并假装成功。开发环境未开启该开关时，才允许使用本地文件。生产环境还应配置 Upstash Redis REST 地址和 Token，并设置 `REQUIRE_PERSISTENT_SESSION=true`；否则 Session 仅在单进程内存中存在，不能支持多实例。
 
 ---
 

@@ -12,6 +12,10 @@ const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const CSRF_TOKEN_BYTES = 32;
 const BACKUP_RETENTION_DAYS = 7;
+const SESSION_TTL_SECONDS = Math.floor(SESSION_TTL_MS / 1000);
+const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || '';
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const REQUIRE_PERSISTENT_SESSION = process.env.REQUIRE_PERSISTENT_SESSION === 'true';
 const sessions = new Map();
 const loginAttempts = new Map();
 const accountLocks = new Map();
@@ -362,15 +366,34 @@ async function migratePlaintextUsers() {
   return migrated;
 }
 
-function createSession(user) {
+function sessionKey(sid) {
+  return `shouba:session:${sid}`;
+}
+
+async function persistentSessionCommand(command, args = []) {
+  if (!REDIS_URL || !REDIS_TOKEN) {
+    if (REQUIRE_PERSISTENT_SESSION) throw Object.assign(new Error('生产环境未配置持久化 Session'), { statusCode: 503 });
+    return null;
+  }
+  const response = await fetch(`${REDIS_URL}/${command}/${args.map(value => encodeURIComponent(value)).join('/')}`, {
+    headers: { Authorization: `Bearer ${REDIS_TOKEN}` }
+  });
+  if (!response.ok) throw Object.assign(new Error('持久化 Session 服务不可用'), { statusCode: 503 });
+  const data = await response.json();
+  return data.result;
+}
+
+async function createSession(user) {
   const sid = crypto.randomBytes(32).toString('base64url');
   const csrfToken = crypto.randomBytes(CSRF_TOKEN_BYTES).toString('base64url');
-  sessions.set(sid, { user: publicUser(user), csrfToken, expiresAt: Date.now() + SESSION_TTL_MS });
+  const session = { user: publicUser(user), csrfToken, expiresAt: Date.now() + SESSION_TTL_MS };
+  sessions.set(sid, session);
+  await persistentSessionCommand('set', [sessionKey(sid), JSON.stringify(session), 'EX', String(SESSION_TTL_SECONDS)]);
   return sid;
 }
 
-function getCsrfToken(req) {
-  const session = getSession(req);
+async function getCsrfToken(req) {
+  const session = await getSession(req);
   return session ? session.csrfToken : null;
 }
 
@@ -384,21 +407,40 @@ function requireCsrf(req, res, session) {
   return true;
 }
 
-function getSession(req) {
+async function getSession(req) {
   const sid = parseCookies(req).sb_session;
   if (!sid) return null;
-  const session = sessions.get(sid);
+  let session = sessions.get(sid);
+  if (!session && REDIS_URL && REDIS_TOKEN) {
+    const raw = await persistentSessionCommand('get', [sessionKey(sid)]);
+    if (raw) {
+      try { session = JSON.parse(raw); sessions.set(sid, session); } catch (_) { session = null; }
+    }
+  }
   if (!session) return null;
   if (session.expiresAt <= Date.now()) {
     sessions.delete(sid);
+    await persistentSessionCommand('del', [sessionKey(sid)]);
     return null;
   }
   session.expiresAt = Date.now() + SESSION_TTL_MS;
+  sessions.set(sid, session);
+  await persistentSessionCommand('set', [sessionKey(sid), JSON.stringify(session), 'EX', String(SESSION_TTL_SECONDS)]);
   return { sid, ...session };
 }
 
-function requireSession(req, res, role) {
-  const session = getSession(req);
+async function saveSession(session) {
+  sessions.set(session.sid, { user: session.user, csrfToken: session.csrfToken, expiresAt: session.expiresAt });
+  await persistentSessionCommand('set', [sessionKey(session.sid), JSON.stringify(sessions.get(session.sid)), 'EX', String(SESSION_TTL_SECONDS)]);
+}
+
+async function deleteSession(sid) {
+  sessions.delete(sid);
+  await persistentSessionCommand('del', [sessionKey(sid)]);
+}
+
+async function requireSession(req, res, role) {
+  const session = await getSession(req);
   if (!session) {
     sendJson(res, 401, { error: '未登录或登录已过期' });
     return null;
@@ -571,7 +613,7 @@ async function handleLogin(req, res) {
   }
   addAuditActivity(username, 'login', '登录成功', req, { target: username });
   incrementMetric('loginCount');
-  const sid = createSession(user);
+  const sid = await createSession(user);
   setSessionCookie(res, sid, isSecureRequest(req));
   return sendJson(res, 200, { user: publicUser(user), mustChangePassword: Boolean(user.mustChangePassword) });
 }
@@ -608,7 +650,7 @@ async function handleUserUpdate(req, res, session) {
     throw Object.assign(new Error('至少需要保留一个正常状态的管理员账号'), { statusCode: 400 });
   }
   await writeUsersWithStorage(next);
-  sessions.set(session.sid, { ...session, user: publicUser(next.find(user => user.username === session.user.username) || next[0]) });
+  await saveSession({ ...session, user: publicUser(next.find(user => user.username === session.user.username) || next[0]) });
   return sendJson(res, 200, { success: true, users: next.map(publicUser) });
 }
 
@@ -621,7 +663,7 @@ async function handleProfileUpdate(req, res, session) {
   if (typeof body.avatar === 'string' && body.avatar.trim()) current.avatar = body.avatar.trim().slice(0, 8);
   await writeUsersWithStorage(users);
   const nextUser = publicUser(current);
-  sessions.set(session.sid, { ...session, user: nextUser });
+  await saveSession({ ...session, user: nextUser });
   return sendJson(res, 200, { success: true, user: nextUser });
 }
 
@@ -645,7 +687,7 @@ async function handleAccountUpdate(req, res, session) {
   }
   await writeUsersWithStorage(users);
   const nextSessionUser = publicUser(current);
-  sessions.set(session.sid, { ...session, user: nextSessionUser });
+  await saveSession({ ...session, user: nextSessionUser });
   return sendJson(res, 200, { success: true, user: nextSessionUser });
 }
 
@@ -721,6 +763,7 @@ async function route(req, res) {
       status: 'ok',
       version: APP_VERSION,
       time: new Date().toISOString(),
+      session: { persistent: Boolean(REDIS_URL && REDIS_TOKEN), required: REQUIRE_PERSISTENT_SESSION },
       storage: {
         local: true,
         jsonbin: Boolean(process.env.JSONBIN_API_KEY && process.env.JSONBIN_BIN_ID),
@@ -734,12 +777,12 @@ async function route(req, res) {
     });
   }
   if (req.method === 'GET' && pathname === '/api/csrf') {
-    const session = requireSession(req, res);
+    const session = await requireSession(req, res);
     if (!session) return;
     return sendJson(res, 200, { token: session.csrfToken });
   }
   if (req.method === 'GET' && pathname === '/api/stats') {
-    const session = requireSession(req, res, 'admin');
+    const session = await requireSession(req, res, 'admin');
     if (!session) return;
     const users = await readUsersWithStorage();
     const totalUsers = users.length;
@@ -754,7 +797,7 @@ async function route(req, res) {
     });
   }
   if (req.method === 'GET' && pathname === '/api/backups') {
-    const session = requireSession(req, res, 'admin');
+    const session = await requireSession(req, res, 'admin');
     if (!session) return;
     const files = await fs.promises.readdir(path.join(DIR, 'assets')).catch(() => []);
     const backups = await Promise.all(files.filter(name => name.startsWith('backup-') && name.endsWith('.json')).slice(-20).map(async name => {
@@ -764,7 +807,7 @@ async function route(req, res) {
     return sendJson(res, 200, { backups, retentionDays: BACKUP_RETENTION_DAYS });
   }
   if (req.method === 'POST' && pathname === '/api/backups') {
-    const session = requireSession(req, res, 'admin');
+    const session = await requireSession(req, res, 'admin');
     if (!session) return;
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const backupPath = path.join(DIR, 'assets', `backup-${stamp}.json`);
@@ -782,54 +825,54 @@ async function route(req, res) {
   }
   if (req.method === 'POST' && pathname === '/api/login') return handleLogin(req, res);
   if ((req.method === 'GET' || req.method === 'POST' || req.method === 'DELETE') && pathname === '/api/edit-data') {
-    const session = requireSession(req, res, 'admin');
+    const session = await requireSession(req, res, 'admin');
     if (!session) return;
     return handleEditData(req, res, session);
   }
   if (req.method === 'GET' && pathname === '/api/session') {
-    const session = getSession(req);
+    const session = await getSession(req);
     return session ? sendJson(res, 200, { user: session.user }) : sendJson(res, 401, { error: '未登录' });
   }
   if (req.method === 'POST' && pathname === '/api/logout') {
-    const session = getSession(req);
+    const session = await getSession(req);
     if (session) {
       if (!requireCsrf(req, res, session)) return;
       addAuditActivity(session.user.username, 'logout', '退出登录', req, { target: session.user.username });
-      sessions.delete(session.sid);
+      await deleteSession(session.sid);
       await saveAppData();
     }
     clearSessionCookie(res, isSecureRequest(req));
     return sendJson(res, 200, { success: true });
   }
   if (req.method === 'GET' && pathname === '/api/users') {
-    if (!requireSession(req, res, 'admin')) return;
+    if (!(await requireSession(req, res, 'admin'))) return;
     const users = await readUsersWithStorage();
     return sendJson(res, 200, users.map(publicUser));
   }
   if (req.method === 'POST' && pathname === '/api/users') {
-    const session = requireSession(req, res, 'admin');
+    const session = await requireSession(req, res, 'admin');
     if (!session) return;
     return handleUserUpdate(req, res, session);
   }
   if ((req.method === 'GET' || req.method === 'POST') && pathname === '/api/teams') {
-    const session = requireSession(req, res);
+    const session = await requireSession(req, res);
     if (!session) return;
     return req.method === 'GET' ? handleTeamList(req, res, session) : handleTeamSave(req, res, session);
   }
   if ((req.method === 'GET' || req.method === 'POST') && pathname === '/api/activities') {
-    const session = requireSession(req, res);
+    const session = await requireSession(req, res);
     if (!session) return;
     return req.method === 'GET' ? handleActivityList(req, res, session) : handleActivityCreate(req, res, session);
   }
   if (req.method === 'GET' || req.method === 'POST') {
     if (pathname === '/api/announcements') {
-      const session = requireSession(req, res);
+      const session = await requireSession(req, res);
       if (!session) return;
       return handleAnnouncement(req, res, session);
     }
   }
   if (req.method === 'POST' && pathname === '/api/profile') {
-    const session = requireSession(req, res);
+    const session = await requireSession(req, res);
     if (!session) return;
     const result = await handleProfileUpdate(req, res, session);
     addAuditActivity(session.user.username, 'profile', '更新个人资料', req, { target: session.user.username });
@@ -838,17 +881,17 @@ async function route(req, res) {
     return result;
   }
   if (req.method === 'POST' && pathname === '/api/account') {
-    const session = requireSession(req, res);
+    const session = await requireSession(req, res);
     if (!session) return;
     return handleAccountUpdate(req, res, session);
   }
   if (req.method === 'POST' && pathname === '/api/chat') {
-    const session = requireSession(req, res);
+    const session = await requireSession(req, res);
     if (!session) return;
     return handleChat(req, res, session);
   }
   if (req.method === 'POST' && pathname === '/api/export-xlsx') {
-    const session = requireSession(req, res);
+    const session = await requireSession(req, res);
     if (!session) return;
     const body = await readJsonBody(req);
     if (typeof body.data !== 'string' || !body.filename) return sendJson(res, 400, { error: '缺少导出数据或文件名' });
@@ -860,7 +903,7 @@ async function route(req, res) {
     return sendJson(res, 200, { id });
   }
   if (req.method === 'GET' && pathname === '/api/export-xlsx') {
-    const session = requireSession(req, res);
+    const session = await requireSession(req, res);
     if (!session) return;
     const id = url.searchParams.get('id');
     const entry = exportStore.get(id);
@@ -878,7 +921,7 @@ async function route(req, res) {
   const blockedFiles = new Set(['/assets/users.json', '/assets/server.js', '/assets/app-data.json', '/assets/edit-data.json', '/package.json', '/package-lock.json', '/render.yaml', '/DEPLOYMENT.md', '/.gitignore', '/monitor-server.sh', '/start-server.sh', '/watch-server.sh', '/test-admin.js', '/test-full.js']);
   if (blockedFiles.has(pathname) || pathname === '/dist' || pathname.startsWith('/dist/')) return sendText(res, 404, 'Not Found');
   const protectedPages = new Set(['/index.html', '/admin.html', '/edit.html']);
-  if (protectedPages.has(pathname) && !getSession(req)) {
+  if (protectedPages.has(pathname) && !(await getSession(req))) {
     res.writeHead(302, { Location: '/login.html' });
     return res.end();
   }
