@@ -1,7 +1,7 @@
 # 瘦吧 KA 目标规划系统 · 部署指南
 
-> **版本**：v1.0  
-> **更新日期**：2026-09-22  
+> **版本**：v2.0（安全加固与服务端数据持久化）  
+> **更新日期**：2026-12-25  
 > **适用对象**：运维 / 技术对接同事
 
 ---
@@ -13,7 +13,7 @@
 - **目标规划计算器**（积分、补贴、级别评定）
 - **团队架构管理**（Excel 导入 / 团队树）
 - **AI 智能顾问**（智谱 GLM 流式对话）
-- **多用户后台管理**（账号、登录、数据隔离）
+- **多用户后台管理**（账号、HttpOnly Cookie 登录、角色权限、审计日志、公告）
 - **Excel 导入导出**（团队架构、目标规划报表）
 
 ### 核心页面
@@ -32,7 +32,7 @@
 |----|------|
 | 前端 | 原生 HTML + CSS + JavaScript（零框架） |
 | 后端 | Node.js（≥ 18，原生 `http` 模块，无 Express） |
-| 持久化 | jsonbin.io（云端） + 本地 JSON 兜底 |
+| 持久化 | 服务端 app-data.json + 可选 jsonbin.io 云端同步 |
 | 部署平台 | Render（推荐）/ 任意 Node.js 主机 |
 | 外部服务 | 智谱 GLM-4-Flash（AI 对话） |
 
@@ -164,9 +164,11 @@ services:
       - key: NODE_ENV
         value: production
       - key: JSONBIN_API_KEY
-        value: <你的 jsonbin.io Master Key>
+        sync: false
       - key: JSONBIN_BIN_ID
-        value: <你的 Bin ID>
+        sync: false
+      - key: JSONBIN_APP_DATA_BIN_ID
+        sync: false
 ```
 
 ---
@@ -228,7 +230,11 @@ curl -X POST https://api.jsonbin.io/v3/b \
 
 4. 保存后 Render 会自动重新部署
 
-### 6.3 验证持久化是否生效
+### 6.3 应用数据云端同步（可选）
+
+团队架构、审计日志和公告存储在 `assets/app-data.json`，并通过服务端接口按用户隔离。Render 环境为临时文件系统时，建议创建第二个 JSONBin，并配置 `JSONBIN_APP_DATA_BIN_ID`。服务端启动时读取该 Bin，写入时同时更新本地文件和云端；云端写失败会明确返回 503，不会静默报告成功。
+
+### 6.4 验证持久化是否生效
 
 部署完成后：
 
@@ -240,7 +246,9 @@ curl -X POST https://api.jsonbin.io/v3/b \
 
 如果可以，新加的账号已经持久化到 jsonbin.io。
 
-### 6.4 升级用户列表（手动）
+### 6.5 升级用户列表（手动）
+
+用户数据接口需要管理员会话，`users.json` 不允许通过网页直接访问。
 
 如需批量更新用户列表：
 
@@ -259,8 +267,10 @@ curl -X PUT https://api.jsonbin.io/v3/b/<BIN_ID> \
 |--------|------|--------|------|
 | `PORT` | 否 | `5000` | HTTP 监听端口（Render 自动注入） |
 | `NODE_ENV` | 否 | `development` | 设置为 `production` 关闭调试日志 |
-| `JSONBIN_API_KEY` | **是** | 空 | jsonbin.io Master Key，缺失则本地兜底 |
-| `JSONBIN_BIN_ID` | **是** | 空 | jsonbin.io Bin ID，缺失则本地兜底 |
+| `JSONBIN_API_KEY` | 否 | 空 | jsonbin.io Master Key；未配置时使用服务端本地持久化 |
+| `JSONBIN_BIN_ID` | 否 | 空 | 用户数据 Bin ID |
+| `JSONBIN_APP_DATA_BIN_ID` | 否 | 空 | 团队、审计日志、公告的云端 Bin ID |
+| `APP_VERSION` | 否 | `local` | 健康检查返回的应用版本 |
 
 **降级策略**：jsonbin.io 不可用时自动读写 `assets/users.json`（云端临时文件，重启会丢）。
 
@@ -268,7 +278,7 @@ curl -X PUT https://api.jsonbin.io/v3/b/<BIN_ID> \
 
 ## 八、API 接口说明
 
-所有 API 在 `/api/*` 路径下，CORS 允许跨域。
+所有 API 在 `/api/*` 路径下。写请求默认只接受同源 Origin/Referer，不开放跨域写入；需要会话的接口使用 HttpOnly Cookie。
 
 ### 8.1 用户数据
 
@@ -308,27 +318,28 @@ curl -X PUT https://api.jsonbin.io/v3/b/<BIN_ID> \
 
 ## 九、用户管理
 
-### 9.1 默认账号
+### 9.1 账号安全
 
-| 用户名 | 密码 | 角色 |
-|--------|------|------|
-| `admin` | `123456` | 超级管理员 |
-| `xiaoyu` | `123456` | 管理员 |
-
-**首次登录后请立即修改默认密码**。
+- 用户密码仅以 scrypt 加盐哈希形式存储，接口不会返回密码字段。
+- 不在部署文档中公开默认密码；正式环境请由管理员通过安全渠道设置并立即修改初始凭证。
+- 登录使用 HttpOnly、SameSite=Lax Cookie；写请求会校验同源 Origin/Referer。
+- `/api/users`、`/api/teams`、`/api/activities`、`/api/announcements` 均要求有效会话。
 
 ### 9.2 添加 / 修改用户
 
-只有 `role=admin` 角色才能进入 `admin.html`：
+只有 `role=admin` 角色才能进入 `admin.html`；所有用户数据修改都在服务端完成：
 
 1. 用管理员账号登录 → 自动跳转到 `/admin.html`
 2. 左侧菜单 **用户管理**
 3. 右上角 **+ 新增用户** 或编辑现有用户
-4. 修改完成后**立即同步到 jsonbin.io**，其他人刷新即可看到
+4. 修改完成后由服务端保存；配置 `JSONBIN_APP_DATA_BIN_ID` 后团队、日志和公告也会同步到云端
 
 ### 9.3 数据隔离
 
-- 每个用户的本地历史记录存在 `localStorage.shouba_team_history_<用户名>`
+- 团队架构历史由服务端 `/api/teams` 管理，浏览器仅保留兼容缓存
+- 审计日志由服务端 `/api/activities` 管理，管理员可查看全局日志
+- 公告由服务端 `/api/announcements` 持久化
+
 - 团队架构数据按用户名隔离保存
 - 退出登录或换浏览器时数据互不干扰
 

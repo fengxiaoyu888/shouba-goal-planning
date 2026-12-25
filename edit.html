@@ -135,20 +135,24 @@
 <iframe id="editFrame" src="index.html"></iframe>
 
 <script>
-  // ─── 路由守卫：只有 admin 角色可访问编辑模式 ───
-  (function authGuard() {
-    const userStr = localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user');
-    if (!userStr) { window.location.href = 'login.html'; return; }
+  // ─── 路由守卫：统一使用服务端 HttpOnly Cookie，并确认 admin 角色 ───
+  let currentEditUser = null;
+  (async function authGuard() {
     try {
-      const user = JSON.parse(userStr);
-      if (user.role !== 'admin') {
-        // 非 admin 角色重定向
-        window.location.href = 'index.html';
+      const response = await fetch('/api/session', { credentials: 'same-origin' });
+      if (!response.ok) { window.location.replace('login.html'); return; }
+      const data = await response.json();
+      const user = data.user;
+      if (!user || user.role !== 'admin') {
+        window.location.replace('index.html');
         return;
       }
+      currentEditUser = user;
       document.getElementById('tbAvatar').textContent = user.avatar || '👑';
-      document.getElementById('tbUserName').textContent = user.name || '管理员';
-    } catch(e) { window.location.href = 'login.html'; }
+      document.getElementById('tbUserName').textContent = user.name || user.username || '管理员';
+    } catch (e) {
+      window.location.replace('login.html');
+    }
   })();
 
   const editFrame = document.getElementById('editFrame');

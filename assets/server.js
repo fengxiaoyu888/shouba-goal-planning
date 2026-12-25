@@ -7,12 +7,16 @@ const crypto = require('crypto');
 const PORT = Number(process.env.PORT || 5000);
 const DIR = path.resolve(__dirname, '..');
 const USERS_FILE = path.join(DIR, 'assets', 'users.json');
+const APP_VERSION = process.env.APP_VERSION || 'local';
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const sessions = new Map();
 const loginAttempts = new Map();
 const exportStore = new Map();
 const chatAttempts = new Map();
+const APP_DATA_FILE = path.join(DIR, 'assets', 'app-data.json');
+const APP_DATA_BIN_ID = process.env.JSONBIN_APP_DATA_BIN_ID || '';
+let appData = { version: 1, teams: {}, activities: [], announcements: [] };
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -142,6 +146,108 @@ async function writeUsers(users) {
   await fs.promises.rename(tempFile, USERS_FILE);
 }
 
+async function loadAppData() {
+  try {
+    const raw = await fs.promises.readFile(APP_DATA_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') appData = { ...appData, ...parsed };
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.error('[AppData] 本地读取失败:', error.message);
+  }
+  if (APP_DATA_BIN_ID && process.env.JSONBIN_API_KEY) {
+    try {
+      const response = await jsonbinRequest('GET', `/v3/b/${APP_DATA_BIN_ID}/latest`);
+      if (response.ok && response.data && response.data.record && typeof response.data.record === 'object') {
+        appData = { ...appData, ...response.data.record };
+      }
+    } catch (error) {
+      console.error('[AppData] jsonbin.io 读取失败:', error.message);
+    }
+  }
+  return appData;
+}
+
+async function saveAppData() {
+  const tempFile = `${APP_DATA_FILE}.tmp`;
+  await fs.promises.writeFile(tempFile, JSON.stringify(appData, null, 2), 'utf8');
+  await fs.promises.rename(tempFile, APP_DATA_FILE);
+  if (APP_DATA_BIN_ID && process.env.JSONBIN_API_KEY) {
+    const response = await jsonbinRequest('PUT', `/v3/b/${APP_DATA_BIN_ID}`, appData);
+    if (!response.ok) throw Object.assign(new Error('云端数据保存失败'), { statusCode: 503 });
+  }
+}
+
+function getUserKey(session) {
+  return session.user.username;
+}
+
+function normalizeTeamRecord(input) {
+  if (!input || typeof input !== 'object') throw Object.assign(new Error('团队数据格式无效'), { statusCode: 400 });
+  const record = JSON.parse(JSON.stringify(input));
+  if (!Array.isArray(record.level1Directors) || !Array.isArray(record.level2Directors)) {
+    throw Object.assign(new Error('团队数据缺少董事列表'), { statusCode: 400 });
+  }
+  if (record.level1Directors.length + record.level2Directors.length > 500) {
+    throw Object.assign(new Error('团队成员数量不能超过 500 人'), { statusCode: 400 });
+  }
+  record.savedAt = Number.isFinite(record.savedAt) ? record.savedAt : Date.now();
+  record.teamLabel = String(record.teamLabel || '团队架构').slice(0, 120);
+  return record;
+}
+
+function addAuditActivity(username, action, detail) {
+  appData.activities.unshift({ username, action: String(action).slice(0, 40), detail: String(detail || '').slice(0, 300), time: Date.now() });
+  if (appData.activities.length > 500) appData.activities.length = 500;
+}
+
+async function handleTeamList(req, res, session) {
+  const list = Array.isArray(appData.teams[getUserKey(session)]) ? appData.teams[getUserKey(session)] : [];
+  return sendJson(res, 200, { teams: list.slice(-20).reverse() });
+}
+
+async function handleTeamSave(req, res, session) {
+  const body = await readJsonBody(req);
+  const record = normalizeTeamRecord(body.team || body);
+  const key = getUserKey(session);
+  const list = Array.isArray(appData.teams[key]) ? appData.teams[key] : [];
+  list.push(record);
+  appData.teams[key] = list.slice(-20);
+  addAuditActivity(key, 'goal', '保存了团队架构：' + record.teamLabel);
+  await saveAppData();
+  return sendJson(res, 200, { success: true, team: record, teams: appData.teams[key].slice(-20).reverse() });
+}
+
+async function handleActivityList(req, res, session) {
+  const isAdmin = session.user.role === 'admin';
+  const items = isAdmin ? appData.activities : appData.activities.filter(item => item.username === getUserKey(session));
+  return sendJson(res, 200, { activities: items.slice(0, 100) });
+}
+
+async function handleActivityCreate(req, res, session) {
+  const body = await readJsonBody(req);
+  const action = String(body.action || '').trim();
+  const detail = String(body.detail || '').trim();
+  if (!action || action.length > 40) return sendJson(res, 400, { error: '活动类型无效' });
+  addAuditActivity(getUserKey(session), action, detail);
+  await saveAppData();
+  return sendJson(res, 201, { success: true });
+}
+
+async function handleAnnouncement(req, res, session) {
+  if (req.method === 'GET') return sendJson(res, 200, { announcements: appData.announcements.slice(0, 50) });
+  if (session.user.role !== 'admin') return sendJson(res, 403, { error: '没有权限发布公告' });
+  const body = await readJsonBody(req);
+  const title = String(body.title || '').trim().slice(0, 120);
+  const content = String(body.content || '').trim().slice(0, 5000);
+  if (!title || !content) return sendJson(res, 400, { error: '公告标题和内容不能为空' });
+  const announcement = { id: crypto.randomBytes(8).toString('hex'), title, content, username: getUserKey(session), time: Date.now() };
+  appData.announcements.unshift(announcement);
+  appData.announcements = appData.announcements.slice(0, 50);
+  addAuditActivity(getUserKey(session), 'announcement', '发布公告：' + title);
+  await saveAppData();
+  return sendJson(res, 200, { success: true, announcement });
+}
+
 async function migratePlaintextUsers() {
   const users = await readUsers();
   let changed = false;
@@ -200,6 +306,17 @@ function isRateLimited(store, key, max, windowMs) {
   entry.count += 1;
   store.set(key, entry);
   return entry.count > max;
+}
+
+function isSameOriginWrite(req) {
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return true;
+  const origin = req.headers.origin || req.headers.referer;
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch (error) {
+    return false;
+  }
 }
 
 function securityHeaders(req, res) {
@@ -402,9 +519,23 @@ async function route(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const pathname = url.pathname;
 
+  if (!isSameOriginWrite(req)) return sendJson(res, 403, { error: '跨站请求已拒绝' });
   if (req.method === 'OPTIONS') {
     res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' });
     return res.end();
+  }
+  if (req.method === 'GET' && pathname === '/health') {
+    return sendJson(res, 200, {
+      status: 'ok',
+      version: APP_VERSION,
+      time: new Date().toISOString(),
+      storage: { local: true, jsonbin: Boolean(process.env.JSONBIN_API_KEY && process.env.JSONBIN_BIN_ID) },
+      ai: { configured: Boolean(process.env.ZHIPU_API_KEY) }
+    });
+  }
+  if (req.method === 'GET' && pathname === '/ready') {
+    const usersReady = appData && appData.teams && typeof appData.teams === 'object' && Array.isArray(appData.activities) && Array.isArray(appData.announcements);
+    return sendJson(res, usersReady ? 200 : 503, { status: usersReady ? 'ready' : 'not_ready', version: APP_VERSION });
   }
   if (req.method === 'POST' && pathname === '/api/login') return handleLogin(req, res);
   if (req.method === 'GET' && pathname === '/api/session') {
@@ -413,7 +544,11 @@ async function route(req, res) {
   }
   if (req.method === 'POST' && pathname === '/api/logout') {
     const session = getSession(req);
-    if (session) sessions.delete(session.sid);
+    if (session) {
+      addAuditActivity(session.user.username, 'logout', '退出登录');
+      sessions.delete(session.sid);
+      await saveAppData();
+    }
     clearSessionCookie(res, isSecureRequest(req));
     return sendJson(res, 200, { success: true });
   }
@@ -426,6 +561,23 @@ async function route(req, res) {
     const session = requireSession(req, res, 'admin');
     if (!session) return;
     return handleUserUpdate(req, res, session);
+  }
+  if ((req.method === 'GET' || req.method === 'POST') && pathname === '/api/teams') {
+    const session = requireSession(req, res);
+    if (!session) return;
+    return req.method === 'GET' ? handleTeamList(req, res, session) : handleTeamSave(req, res, session);
+  }
+  if ((req.method === 'GET' || req.method === 'POST') && pathname === '/api/activities') {
+    const session = requireSession(req, res);
+    if (!session) return;
+    return req.method === 'GET' ? handleActivityList(req, res, session) : handleActivityCreate(req, res, session);
+  }
+  if (req.method === 'GET' || req.method === 'POST') {
+    if (pathname === '/api/announcements') {
+      const session = requireSession(req, res);
+      if (!session) return;
+      return handleAnnouncement(req, res, session);
+    }
   }
   if (req.method === 'POST' && pathname === '/api/profile') {
     const session = requireSession(req, res);
@@ -467,7 +619,7 @@ async function route(req, res) {
   }
 
   if (req.method !== 'GET' || pathname.startsWith('/api/')) return sendText(res, 404, 'Not Found');
-  const blockedFiles = new Set(['/assets/users.json', '/assets/server.js', '/package.json', '/package-lock.json', '/render.yaml', '/DEPLOYMENT.md', '/.gitignore', '/monitor-server.sh', '/start-server.sh', '/watch-server.sh', '/test-admin.js', '/test-full.js']);
+  const blockedFiles = new Set(['/assets/users.json', '/assets/server.js', '/assets/app-data.json', '/package.json', '/package-lock.json', '/render.yaml', '/DEPLOYMENT.md', '/.gitignore', '/monitor-server.sh', '/start-server.sh', '/watch-server.sh', '/test-admin.js', '/test-full.js']);
   if (blockedFiles.has(pathname) || pathname === '/dist' || pathname.startsWith('/dist/')) return sendText(res, 404, 'Not Found');
   const protectedPages = new Set(['/index.html', '/admin.html', '/edit.html']);
   if (protectedPages.has(pathname) && !getSession(req)) {
@@ -489,6 +641,7 @@ async function route(req, res) {
 (async () => {
   try {
     await migratePlaintextUsers();
+    await loadAppData();
   } catch (error) {
     console.error('[Users] 初始化失败:', error.message);
     process.exit(1);

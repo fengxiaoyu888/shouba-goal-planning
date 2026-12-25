@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "teams": {
+    "admin": [
+      {
+        "level1Directors": [
+          {
+            "id": "t1",
+            "name": "测试董事"
+          }
+        ],
+        "level2Directors": [],
+        "selectedL1Id": null,
+        "teamLabel": "安全测试团队",
+        "savedAt": 1798197931585
+      },
+      {
+        "level1Directors": [
+          {
+            "id": "t1",
+            "name": "测试董事"
+          }
+        ],
+        "level2Directors": [],
+        "selectedL1Id": null,
+        "teamLabel": "安全测试团队",
+        "savedAt": 1798197968571
+      }
+    ]
+  },
+  "activities": [
+    {
+      "username": "admin",
+      "action": "logout",
+      "detail": "退出登录",
+      "time": 1798197968762
+    },
+    {
+      "username": "admin",
+      "action": "announcement",
+      "detail": "发布公告：后台测试公告",
+      "time": 1798197968757
+    },
+    {
+      "username": "admin",
+      "action": "announcement",
+      "detail": "发布公告：测试公告",
+      "time": 1798197968578
+    },
+    {
+      "username": "admin",
+      "action": "goal",
+      "detail": "保存了团队架构：安全测试团队",
+      "time": 1798197968571
+    },
+    {
+      "username": "admin",
+      "action": "announcement",
+      "detail": "发布公告：测试公告",
+      "time": 1798197931597
+    },
+    {
+      "username": "admin",
+      "action": "goal",
+      "detail": "保存了团队架构：安全测试团队",
+      "time": 1798197931585
+    }
+  ],
+  "announcements": [
+    {
+      "id": "4568d2c230495996",
+      "title": "后台测试公告",
+      "content": "测试内容",
+      "username": "admin",
+      "time": 1798197968757
+    },
+    {
+      "id": "03a81ebea8d56a39",
+      "title": "测试公告",
+      "content": "公告内容",
+      "username": "admin",
+      "time": 1798197968578
+    },
+    {
+      "id": "179e650b9bb64a95",
+      "title": "测试公告",
+      "content": "公告内容",
+      "username": "admin",
+      "time": 1798197931597
+    }
+  ]
+}

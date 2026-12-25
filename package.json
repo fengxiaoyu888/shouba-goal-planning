@@ -5,7 +5,9 @@
   "main": "assets/server.js",
   "scripts": {
     "start": "node assets/server.js",
-    "dev": "node assets/server.js"
+    "dev": "node assets/server.js",
+    "test:syntax": "node --check assets/server.js",
+    "test:security": "node test-full.js"
   },
   "engines": {
     "node": ">=18.0.0"

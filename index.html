@@ -6456,18 +6456,9 @@ document.addEventListener('click', function(e) {
   }
 });
 
-// 读取当前用户
+// 读取当前用户：统一从服务端会话获取，不信任浏览器存储的身份信息
 (function initSettingsUser() {
-  const userStr = localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user');
-  if (userStr) {
-    try {
-      const user = JSON.parse(userStr);
-      const avatarEl = document.getElementById('settingsAvatar');
-      const nameEl = document.getElementById('settingsUserName');
-      if (avatarEl) avatarEl.textContent = user.avatar || '👤';
-      if (nameEl) nameEl.textContent = user.name || user.username;
-    } catch(e) {}
-  }
+  if (typeof loadCurrentSession === 'function') loadCurrentSession();
 })();
 
 // 访客退出登录
@@ -6488,12 +6479,14 @@ function saveGlobalStats(s) { localStorage.setItem(STATS_KEY, JSON.stringify(s))
 
 function recordActivity(action, detail) {
   const s = getGlobalStats();
-  const userStr = localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user');
-  let userName = '访客';
-  if (userStr) { try { userName = JSON.parse(userStr).name || JSON.parse(userStr).username; } catch(e) {} }
-  s.activities.unshift({ action, detail, user: userName, time: Date.now() });
-  if (s.activities.length > 100) s.activities.length = 100; // 最多保留100条
+  s.activities.unshift({ action, detail, time: Date.now() });
+  if (s.activities.length > 100) s.activities.length = 100;
   saveGlobalStats(s);
+  fetch('/api/activities', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, detail })
+  }).catch(() => {});
 }
 
 function trackChat() {
@@ -6518,9 +6511,8 @@ function trackLogin() {
 const TEAM_HISTORY_KEY = 'shouba_team_history';
 
 function getUserHistoryKey() {
-  const userStr = localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user');
-  let userId = 'anonymous';
-  if (userStr) { try { userId = JSON.parse(userStr).username; } catch(e) {} }
+  const user = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+  const userId = user && user.username ? user.username : 'anonymous';
   return TEAM_HISTORY_KEY + '_' + userId;
 }
 
@@ -6559,19 +6551,36 @@ function collectCurrentTeamData() {
 }
 
 // 保存
-function saveCurrentTeam() {
+async function saveCurrentTeam() {
   const data = collectCurrentTeamData();
   if (data.level1Directors.length === 0 && data.level2Directors.length === 0) {
     showToastSimple('当前团队架构为空，无需保存', '⚠️');
     return;
   }
-  const history = getTeamHistory();
-  // 最多保留 20 条
-  if (history.length >= 20) history.shift();
-  history.push(data);
-  setTeamHistory(history);
-  trackGoalSave();
-  showToastSimple('团队架构已保存！', '💾');
+  try {
+    const response = await fetch('/api/teams', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ team: data })
+    });
+    if (!response.ok) throw new Error('服务器保存失败');
+    const result = await response.json();
+    const history = Array.isArray(result.teams) ? result.teams : [data];
+    setTeamHistory(history);
+    trackGoalSave();
+    showToastSimple('团队架构已保存到服务器！', '💾');
+  } catch (error) {
+    showToastSimple('保存失败：' + error.message, '❌');
+  }
+}
+
+async function syncTeamHistoryFromServer() {
+  try {
+    const response = await fetch('/api/teams', { credentials: 'same-origin' });
+    if (!response.ok) return;
+    const result = await response.json();
+    if (Array.isArray(result.teams)) setTeamHistory(result.teams);
+  } catch (error) {}
 }
 
 // ══════════════════════════════════════
@@ -6589,10 +6598,8 @@ function exportTeamToExcel() {
 
   // Get team leader info
   let leaderName = '我';
-  try {
-    const authUser = JSON.parse(localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user') || '{}');
-    if (authUser.name) leaderName = authUser.name;
-  } catch(e) {}
+  const sessionUser = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+  if (sessionUser && sessionUser.name) leaderName = sessionUser.name;
 
   // Calculate leader's own points (same logic as refreshStats)
   const newL1Zhi20Count = level1Directors.filter(d => d.newTargetType === 'zhi20').length;
@@ -7169,8 +7176,13 @@ async function loadCurrentSession() {
       const data = await response.json();
       currentSessionUser = data.user || null;
       refreshSettingsUser();
+      syncTeamHistoryFromServer();
+    } else if (response.status === 401) {
+      window.location.replace('login.html');
     }
-  } catch (e) {}
+  } catch (e) {
+    showToastSimple('会话加载失败，请检查网络后重试', '❌');
+  }
 }
 
 async function updateCurrentUserField(field, value) {

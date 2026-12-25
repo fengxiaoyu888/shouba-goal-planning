@@ -27,7 +27,7 @@ storybook-static
 
 # Package manager artifacts
 pnpm-lock.yaml
-package-lock.json
+# Keep package-lock.json committed for reproducible deployments
 yarn.lock
 .pnp*
 .npm

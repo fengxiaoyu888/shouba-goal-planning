@@ -847,7 +847,7 @@
                 <tr>
                   <th>用户</th>
                   <th>账号</th>
-                  <th>密码</th>
+                  <th>密码状态</th>
                   <th>角色</th>
                   <th>状态</th>
                   <th>最后登录</th>
@@ -1193,35 +1193,16 @@
   const STATS_KEY = 'shouba_global_stats';
   const SETTINGS_KEY = 'shouba_settings';
 
-  const DEFAULT_MOCK_USERS = [
-    { username: 'admin',       name: '管理员',   role: 'admin',  avatar: '👑', status: 'active', lastLogin: Date.now() },
-    { username: 'xiaoyu',      name: '晓宇管理', role: 'admin',  avatar: '🔥', status: 'active', lastLogin: Date.now() },
-    { username: 'liyaxin',     name: '李雅欣',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'niexueer',    name: '聂雪儿',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'wangjing',    name: '王静',     role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'huangyuzi',   name: '黄钰姿',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'chenyanyuan', name: '陈燕缘',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'huangchunliu',name: '黄春柳',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'chenglifang', name: '陈丽芳',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'wangjingping',name: '王景平',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'songdong',    name: '宋冬',     role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'liangjiayuan',name: '梁佳媛',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'lvqi',        name: '吕奇',     role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'liulongxing', name: '刘龙兴',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'yangxiaoqing', name: '杨小青',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'baidongyang',  name: '白东阳',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'yujianru',    name: '余嘉如',   role: 'viewer', avatar: '👑', status: 'active', lastLogin: null },
-    { username: 'fengxiaoyu',  name: '封晓宇',   role: 'viewer', avatar: '👁', status: 'active', lastLogin: Date.now() - 259200000 },
-  ];
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>\"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '\"':'&quot;', "'":'&#39;' }[ch]));
+  }
 
+  // 服务端是唯一用户数据源；此占位数组仅用于兼容旧版演示数据重置入口，不含密码。
+  const DEFAULT_MOCK_USERS = [];
+
+  let adminUsersCache = [];
   function getAdminMockUsers() {
-    try {
-      const raw = localStorage.getItem(MOCK_USERS_DB_KEY);
-      if (!raw) return DEFAULT_MOCK_USERS;
-      const users = JSON.parse(raw);
-      if (!Array.isArray(users) || users.length === 0) return DEFAULT_MOCK_USERS;
-      return users;
-    } catch(e) { return DEFAULT_MOCK_USERS; }
+    return Array.isArray(adminUsersCache) ? adminUsersCache : [];
   }
   async function saveAdminMockUsers(db) {
     try {
@@ -1233,8 +1214,8 @@
       });
       if (!response.ok) throw new Error('服务器拒绝保存用户数据');
       const data = await response.json();
-      localStorage.setItem(MOCK_USERS_DB_KEY, JSON.stringify(data.users || db));
-      return data.users || db;
+      adminUsersCache = Array.isArray(data.users) ? data.users : db;
+      return adminUsersCache;
     } catch (error) {
       showToast('保存失败：' + error.message, '❌');
       throw error;
@@ -1244,9 +1225,9 @@
   (function initAdminUsers() {
     fetch('/api/users', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(apiUsers => {
       if (Array.isArray(apiUsers) && apiUsers.length > 0 && apiUsers.find(u => u.role === 'admin')) {
-        localStorage.setItem(MOCK_USERS_DB_KEY, JSON.stringify(apiUsers));
-        localStorage.setItem(DB_VERSION_KEY, DB_VERSION);
+        adminUsersCache = apiUsers;
         filterUserTable();
+        refreshDashboard();
       }
     }).catch(() => {});
   })();
@@ -1309,7 +1290,14 @@
     const h = new Date().getHours();
     let g = h < 6 ? '深夜好' : h < 12 ? '早上好' : h < 14 ? '中午好' : h < 18 ? '下午好' : '晚上好';
     const el = document.getElementById('welcomeGreeting');
-    if (el) el.innerHTML = g + '，<span style="color:rgba(255,255,255,0.95)">' + currentUserName + '</span> 👋';
+    if (el) {
+      el.textContent = '';
+      el.append(document.createTextNode(g + '，'));
+      const nameSpan = document.createElement('span');
+      nameSpan.style.color = 'rgba(255,255,255,0.95)';
+      nameSpan.textContent = currentUserName;
+      el.append(nameSpan, document.createTextNode(' 👋'));
+    }
   }
   setGreeting();
 
@@ -1480,9 +1468,20 @@
     </svg>`;
   }
 
-  function refreshDashboard() {
+  async function loadServerActivities() {
+    try {
+      const response = await fetch('/api/activities', { credentials: 'same-origin' });
+      if (!response.ok) return [];
+      const result = await response.json();
+      return Array.isArray(result.activities) ? result.activities : [];
+    } catch (error) { return []; }
+  }
+
+  async function refreshDashboard() {
     const users = getAdminMockUsers();
     const stats = getGlobalStats();
+    const serverActivities = await loadServerActivities();
+    if (serverActivities.length) stats.activities = serverActivities;
 
     document.getElementById('statTotalUsers').textContent = users.length;
     document.getElementById('bannerUserCount').textContent = users.length;
@@ -1523,8 +1522,8 @@
     listEl.innerHTML = activities.map(a => `
       <div class="activity-item">
         <div class="activity-dot ${dotColors[a.action]||'dot-blue'}"></div>
-        <div class="activity-text"><strong>${a.user||'未知用户'}</strong> ${actionLabels[a.action]||a.action}${a.detail ? ' — ' + a.detail : ''}</div>
-        <div class="activity-time">${formatActivityTime(a.time)}</div>
+        <div class="activity-text"><strong>${escapeHtml(a.user||'未知用户')}</strong> ${escapeHtml(actionLabels[a.action]||a.action)}${a.detail ? ' — ' + escapeHtml(a.detail) : ''}</div>
+        <div class="activity-time">${escapeHtml(formatActivityTime(a.time))}</div>
       </div>
     `).join('');
   }
@@ -1609,15 +1608,15 @@
         return `<tr>
           <td>
             <div class="user-avatar-cell">
-              <div class="user-avatar-icon">${u.avatar||'👤'}</div>
+              <div class="user-avatar-icon">${escapeHtml(u.avatar||'👤')}</div>
               <div class="user-cell-info">
-                <div class="user-cell-name">${u.name||'-'}</div>
-                <div class="user-cell-account">${u.username}</div>
+                <div class="user-cell-name">${escapeHtml(u.name||'-')}</div>
+                <div class="user-cell-account">${escapeHtml(u.username)}</div>
               </div>
             </div>
           </td>
-          <td><code style="font-size:12px;background:#f9fafb;padding:2px 6px;border-radius:4px;">${u.username}</code></td>
-          <td style="font-family:monospace;color:#ccc;font-size:12px;">${u.password ? '•'.repeat(Math.min(u.password.length,8)) : '-'}</td>
+          <td><code style="font-size:12px;background:#f9fafb;padding:2px 6px;border-radius:4px;">${escapeHtml(u.username)}</code></td>
+          <td style="font-size:12px;color:#16a34a;">已加密</td>
           <td><span class="tag ${ROLE_TAG_MAP[u.role]||'tag-viewer'}">${ROLE_MAP[u.role]||u.role}</span></td>
           <td><span class="tag ${u.status==='active'?'tag-active':'tag-inactive'}">${u.status==='active'?'正常':'禁用'}</span></td>
           <td>${formatLastLogin(u.lastLogin)}</td>
@@ -1667,7 +1666,7 @@
     document.getElementById('userModalBody').innerHTML = `
       <div class="um-field">
         <label>账号</label>
-        <input type="text" id="umUsername" value="${isEdit ? user.username : ''}" placeholder="请输入账号" />
+        <input type="text" id="umUsername" value="${isEdit ? escapeHtml(user.username) : ''}" placeholder="请输入账号" />
       </div>
       <div class="um-field">
         <label>${isEdit ? '新密码（留空不修改）' : '密码'}</label>
@@ -1676,7 +1675,7 @@
       <div class="um-field-row">
         <div class="um-field">
           <label>姓名</label>
-          <input type="text" id="umName" value="${isEdit ? (user.name||'') : ''}" placeholder="请输入姓名" />
+          <input type="text" id="umName" value="${isEdit ? escapeHtml(user.name||'') : ''}" placeholder="请输入姓名" />
         </div>
         <div class="um-field">
           <label>角色</label>
@@ -1697,7 +1696,7 @@
         <div class="um-field">
           <label>头像</label>
           <select id="umAvatar">
-            ${AVATARS.map(a => `<option value="${a}" ${isEdit&&user.avatar===a?'selected':''}>${a} ${a}</option>`).join('')}
+            ${AVATARS.map(a => `<option value="${escapeHtml(a)}" ${isEdit&&user.avatar===a?'selected':''}>${escapeHtml(a)} ${escapeHtml(a)}</option>`).join('')}
           </select>
         </div>
       </div>
@@ -1735,11 +1734,7 @@
       if (newUsername !== oldUsername && users.find((u,idx) => idx !== editingUserIndex && u.username === newUsername)) {
         errEl.textContent = '该账号已被其他用户使用'; return;
       }
-      if (newUsername !== oldUsername) {
-        const oldData = localStorage.getItem('shouba_team_history_' + oldUsername);
-        if (oldData) { localStorage.setItem('shouba_team_history_' + newUsername, oldData); localStorage.removeItem('shouba_team_history_' + oldUsername); }
-        users[editingUserIndex].username = newUsername;
-      }
+      users[editingUserIndex].username = newUsername;
       Object.assign(users[editingUserIndex], { name, role, status, avatar });
       if (password) users[editingUserIndex].password = password;
     } else {
@@ -1781,9 +1776,9 @@
     users.forEach(u => {
       const count = getUserGoalCount(u.username);
       html += `<div style="padding:14px 16px;background:#f9fafb;border-radius:12px;display:flex;align-items:center;gap:12px;">
-        <div style="font-size:28px;">${u.avatar||'👤'}</div>
+        <div style="font-size:28px;">${escapeHtml(u.avatar||'👤')}</div>
         <div>
-          <div style="font-size:13px;font-weight:700;">${u.name||u.username}</div>
+          <div style="font-size:13px;font-weight:700;">${escapeHtml(u.name||u.username)}</div>
           <div style="font-size:12px;color:#888;margin-top:2px;">已保存 <strong style="color:#7c3aed;">${count}</strong> 个目标规划</div>
         </div>
       </div>`;
@@ -1795,21 +1790,23 @@
   // ════════════════════════════════════════
   // 数据报表
   // ════════════════════════════════════════
-  function refreshReports() {
+  async function refreshReports() {
     const users = getAdminMockUsers();
     const stats = getGlobalStats();
-    const activities = stats.activities || [];
+    const serverActivities = await loadServerActivities();
+    const activities = serverActivities.length ? serverActivities : (stats.activities || []);
 
     const userStats = {};
     users.forEach(u => { userStats[u.username] = { chat:0, goal:0, login:0, saves:0 }; });
     activities.forEach(a => {
-      if (!userStats[a.user]) userStats[a.user] = { chat:0, goal:0, login:0, saves:0 };
-      if (a.action==='chat') userStats[a.user].chat++;
-      if (a.action==='goal') userStats[a.user].goal++;
-      if (a.action==='login') userStats[a.user].login++;
+      const activityUser = a.user || a.username || '';
+      if (!userStats[activityUser]) userStats[activityUser] = { chat:0, goal:0, login:0, saves:0 };
+      if (a.action==='chat') userStats[activityUser].chat++;
+      if (a.action==='goal') userStats[activityUser].goal++;
+      if (a.action==='login') userStats[activityUser].login++;
     });
     users.forEach(u => {
-      try { const arr = JSON.parse(localStorage.getItem('shouba_team_history_'+u.username)||'[]'); userStats[u.username].saves = arr.length; } catch(e) {}
+      userStats[u.username].saves = (userStats[u.username].goal || 0);
     });
 
     const totalSaves = Object.values(userStats).reduce((s,v) => s+v.saves, 0);
@@ -1837,7 +1834,7 @@
     } else {
       rankEl.innerHTML = rankData.map((r,i) => `
         <div class="report-chart-bar">
-          <div class="report-chart-bar-label">${r.avatar} ${r.name}</div>
+          <div class="report-chart-bar-label">${escapeHtml(r.avatar)} ${escapeHtml(r.name)}</div>
           <div class="report-chart-bar-track"><div class="report-chart-bar-fill" style="width:${Math.round(r.score/maxScore*100)}%;background:${colors[i]||'#ccc'};"></div></div>
           <div class="report-chart-bar-val" style="color:${colors[i]||'#666'}">${r.score}分</div>
         </div>
@@ -1885,8 +1882,8 @@
       const us = userStats[u.username] || {};
       const score = (us.goal||0)*3 + (us.chat||0);
       return `<tr>
-        <td><div class="user-avatar-cell"><div class="user-avatar-icon">${u.avatar||'👤'}</div><div class="user-cell-info"><div class="user-cell-name">${u.name||'-'}</div></div></div></td>
-        <td><code style="font-size:12px;">${u.username}</code></td>
+        <td><div class="user-avatar-cell"><div class="user-avatar-icon">${escapeHtml(u.avatar||'👤')}</div><div class="user-cell-info"><div class="user-cell-name">${escapeHtml(u.name||'-')}</div></div></div></td>
+        <td><code style="font-size:12px;">${escapeHtml(u.username)}</code></td>
         <td><span class="tag ${ROLE_TAG_MAP2[u.role]||'tag-viewer'}">${ROLE_MAP[u.role]||u.role}</span></td>
         <td style="font-weight:700;color:#16a34a;">${us.saves||0}</td>
         <td style="font-weight:700;color:#7c3aed;">${us.chat||0}</td>
@@ -1901,10 +1898,10 @@
     const actionNameMap = { chat:'AI 对话', goal:'目标规划', login:'登录' };
     document.getElementById('activityLogBody').innerHTML = activities.slice(0,50).map(a => `
       <tr>
-        <td style="font-size:12px;color:#888;white-space:nowrap;">${formatActivityTime(a.time)}</td>
-        <td><strong>${a.user||'-'}</strong></td>
-        <td><span class="tag ${actionTagMap[a.action]||'tag-viewer'}">${actionNameMap[a.action]||a.action}</span></td>
-        <td style="font-size:12px;color:#666;">${a.detail||'-'}</td>
+        <td style="font-size:12px;color:#888;white-space:nowrap;">${escapeHtml(formatActivityTime(a.time))}</td>
+        <td><strong>${escapeHtml(a.user||a.username||'-')}</strong></td>
+        <td><span class="tag ${actionTagMap[a.action]||'tag-viewer'}">${escapeHtml(actionNameMap[a.action]||a.action)}</span></td>
+        <td style="font-size:12px;color:#666;">${escapeHtml(a.detail||'-')}</td>
       </tr>
     `).join('') || '<tr><td colspan="4" style="text-align:center;padding:24px;color:#aaa;">暂无活动日志</td></tr>';
   }
@@ -1944,19 +1941,11 @@
   }
 
   function clearActivityLogs() {
-    if (!confirm('确定要清除所有活动日志吗？此操作不可撤销。')) return;
-    const stats = getGlobalStats();
-    stats.activities = [];
-    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
-    showToast('活动日志已清除', '🗑️');
-    refreshSettingsPage();
+    showToast('活动日志将在服务端审计日志上线后统一管理', '⚠️');
   }
 
   function resetDemoData() {
-    if (!confirm('确定要重置演示数据吗？这将恢复默认用户。')) return;
-    saveAdminMockUsers(DEFAULT_MOCK_USERS);
-    filterUserTable();
-    showToast('演示数据已重置', '🔄');
+    showToast('用户数据由服务端统一管理，不能在浏览器恢复演示数据', '⚠️');
   }
 
   // ════════════════════════════════════════
@@ -2049,18 +2038,25 @@
   // ════════════════════════════════════════
   function openAnnouncement() { document.getElementById('announcementOverlay').classList.add('show'); }
   function closeAnnouncement() { document.getElementById('announcementOverlay').classList.remove('show'); }
-  function publishAnnouncement() {
+  async function publishAnnouncement() {
     const title = document.getElementById('annoTitle').value.trim();
     const content = document.getElementById('annoContent').value.trim();
-    if (!title) { showToast('请填写公告标题', '⚠️'); return; }
-    // 记录到活动日志
-    const stats = getGlobalStats();
-    stats.activities = stats.activities || [];
-    stats.activities.unshift({ action:'goal', detail:'发布公告: ' + title, user:currentUserName, time:Date.now() });
-    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
-    closeAnnouncement();
-    showToast('公告已发布', '📣');
-    refreshDashboard();
+    if (!title || !content) { showToast('请填写公告标题和内容', '⚠️'); return; }
+    try {
+      const response = await fetch('/api/announcements', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, content })
+      });
+      if (!response.ok) throw new Error('服务器拒绝发布公告');
+      closeAnnouncement();
+      document.getElementById('annoTitle').value = '';
+      document.getElementById('annoContent').value = '';
+      showToast('公告已发布到服务器', '📣');
+      refreshDashboard();
+    } catch (error) {
+      showToast('发布失败：' + error.message, '❌');
+    }
   }
 
   // ════════════════════════════════════════
@@ -2114,7 +2110,16 @@
       });
       document.body.appendChild(t);
     }
-    t.innerHTML = (icon ? `<span style="font-size:16px;">${icon}</span>` : '') + `<span>${msg}</span>`;
+    t.textContent = '';
+    if (icon) {
+      const iconEl = document.createElement('span');
+      iconEl.style.fontSize = '16px';
+      iconEl.textContent = icon;
+      t.appendChild(iconEl);
+    }
+    const msgEl = document.createElement('span');
+    msgEl.textContent = msg;
+    t.appendChild(msgEl);
     t.style.opacity = '1';
     t.style.transform = 'translateX(-50%) translateY(0)';
     clearTimeout(t._timer);

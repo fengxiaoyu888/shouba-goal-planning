@@ -9,6 +9,10 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: APP_VERSION
+        value: security-hardening-v3
+      - key: JSONBIN_APP_DATA_BIN_ID
+        sync: false
       - key: ZHIPU_API_KEY
         sync: false
       - key: JSONBIN_API_KEY
