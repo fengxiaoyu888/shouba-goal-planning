@@ -508,9 +508,14 @@ async function readUsersWithStorage() {
     try {
       const response = await jsonbinRequest('GET', `/v3/b/${binId}/latest`);
       if (response.ok && response.data && Array.isArray(response.data.record)) return response.data.record;
+      throw new Error(`jsonbin.io 读取失败，状态 ${response.status || 'unknown'}`);
     } catch (error) {
       console.error('[Users] jsonbin.io 读取失败:', error.message);
+      throw Object.assign(new Error('云端用户数据不可用'), { statusCode: 503 });
     }
+  }
+  if (process.env.NODE_ENV === 'production' && process.env.REQUIRE_CLOUD_STORAGE === 'true') {
+    throw Object.assign(new Error('生产环境未配置用户云端存储'), { statusCode: 503 });
   }
   return readUsers();
 }
